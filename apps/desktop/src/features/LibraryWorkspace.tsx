@@ -14,6 +14,7 @@ import { GroupForm } from './GroupForm';
 import { CurationWorkspace } from './CurationWorkspace';
 import { PhotoImage } from '../components/PhotoImage';
 import { PhotoSourceDialog } from '../components/PhotoSourceDialog';
+import { ThumbnailSizeSlider, useThumbnailSize } from '../components/ThumbnailSize';
 import { AddPhotosToBook } from './books/AddPhotosToBook';
 import { AlbumOverview } from './AlbumOverview';
 import { AlbumCoverDialog } from './AlbumCoverDialog';
@@ -82,6 +83,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   const [sharing, setSharing] = useState(false);
   const sharingRef = useRef(false);
   const busy = working || sourceBusy || bookBusy || sharing;
+  const [gridThumbnailSize, setGridThumbnailSize] = useThumbnailSize('grid');
   const supportsAirDrop = api.isDesktop() && window.navigator.userAgent.includes('Macintosh');
   const [collage, setCollage] = useState<{ photoIds: string[] } | null>(null);
   useEffect(() => { if (!collage) onBusyChange?.(busy); return () => { if (!collage) onBusyChange?.(false); }; }, [busy, collage, onBusyChange]);
@@ -339,6 +341,12 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     }
     setLayout(next);
   }
+  function changeGridThumbnailSize(next: number) {
+    if (next === gridThumbnailSize) return;
+    const anchor = wallRef.current?.viewportPhoto();
+    if (anchor) setRestorePhoto({ id: anchor.id });
+    setGridThumbnailSize(next);
+  }
   function resetAlbumPosition() {
     photoCursor.current = null;
     setRestorePhoto(undefined);
@@ -570,7 +578,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     if (singleAlbum) return <SinglePhotoView key={`${groupId}:${status}`} photos={photos} selected={currentSelection} initialCursor={photoCursor.current} rememberCursor={rememberSinglePhoto} onMenu={showPhotoMenu} onRelink={onRelink} busy={busy || importDisabled} onLayoutReady={restoreAlbumScroll}
       restorePhotoId={restorePhoto?.id} onPhotoRestored={finishSingleRestore} onReveal={onReveal} />;
     return <PhotoCanvas ref={wallRef} photos={wallPhotos} sections={workSections} onLayoutReady={searchResults?.onLayoutReady ?? restoreAlbumScroll} selected={currentSelection} onSelect={togglePhoto} onPreview={openWallPreview} onMenu={showPhotoMenu} layout={previewCount !== undefined ? 'grid' : layout === 'single' ? preferredPhotoLayout : layout} emptyAction={importButton} onRelink={onRelink} busy={busy}
-      compactAlbumPair={!!currentGroup} restore={restorePhoto} onRestored={finishWallRestore}
+      gridThumbnailSize={searchPreview ? undefined : gridThumbnailSize} compactAlbumPair={!!currentGroup} restore={restorePhoto} onRestored={finishWallRestore}
       onReveal={onReveal ?? (albumSlide && albumSlide.id === groupId ? onAlbumWallReady : undefined)} />;
   }
   return <section ref={workspaceRef} className={social || collage ? undefined : `library-workspace library-${space}${singleAlbum && photos.length ? ' album-single-layout' : ''}${previewCount !== undefined ? ' search-photo-preview' : ''}`} aria-label={space === 'work' ? t('作品图库', 'Work Library') : space === 'search' ? t('照片搜索结果', 'Photo Search Results') : t('收藏图库', 'Collection Library')}>
@@ -597,7 +605,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
       layout={layout} sort={photoSort} onSort={changePhotoSort} onBack={() => openAlbum(null)} onImport={() => void importFiles()}
       onPlay={() => onPlay(photos.map((photo) => photo.id))} onStatus={changeAlbumStatus}
       workView={canGroup ? workView : undefined} onWorkView={(next) => { if (next !== workView) changePhotoOrder(); setWorkView(next); }}
-      onLayout={changeLayout} onMenuOpenChange={setAlbumToolsOpen}
+      onLayout={changeLayout} thumbnailSize={layout === 'grid' ? { value: gridThumbnailSize, onChange: changeGridThumbnailSize, disabled: busy } : undefined} onMenuOpenChange={setAlbumToolsOpen}
       onBeforeMenuOpen={settleAlbumSlide}
       onFocusWall={() => wallRef.current?.focusViewportPhoto(photoCursor.current?.id) ?? false}
     /> : space !== 'search' ? <WorkspaceHeader title={albumHomeTitle} count={albumIndex?.albums.length || !hasPendingAlbum ? t(`${albumIndex?.albums.length ?? 0} 本相簿`, albumCount(albumIndex?.albums.length ?? 0)) : undefined}>
@@ -615,6 +623,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
         </button>
         <button type="button" className="text-button" disabled={!photos.length || busy} onClick={() => onPlay(photos.map((photo) => photo.id))}><Play size={14} />{t('欣赏', 'Slideshow')}</button>
         <div className="segmented" aria-label={t('浏览方式', 'View Mode')}><button type="button" className={layout === 'exhibition' ? 'active' : ''} aria-label={t('展览', 'Exhibition')} aria-pressed={layout === 'exhibition'} onClick={() => changeLayout('exhibition')}><LayoutTemplate size={15} /><span>{t('展览', 'Exhibition')}</span></button><button type="button" className={layout === 'grid' ? 'active' : ''} aria-label={t('总览', 'Grid')} aria-pressed={layout === 'grid'} onClick={() => changeLayout('grid')}><Grid2X2 size={15} /><span>{t('总览', 'Grid')}</span></button></div>
+        {layout === 'grid' && <ThumbnailSizeSlider value={gridThumbnailSize} onChange={changeGridThumbnailSize} disabled={busy} />}
       </div>
     </div>}
     {albumHome ? (orderedAlbums.length || hasPendingAlbum)

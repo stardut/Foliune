@@ -1,10 +1,11 @@
 import { photoCount, t } from '../lib/i18n.ts';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, Camera, Check, ChevronRight, Images, Search, X } from 'lucide-react';
 import type { LibraryKind, LibrarySnapshot, Photo } from '../lib/types';
 import { libraryAlbums } from '../features/library-albums';
 import { PhotoImage } from './PhotoImage';
 import { PhotoSelectionControls } from './PhotoSelectionControls';
+import { ThumbnailSizeSlider, useThumbnailSize } from './ThumbnailSize';
 import { EmptyState, IconButton, Modal } from './ui';
 import { PageControls, PHOTO_PAGE_SIZE } from './PageControls';
 import './photo-picker.css';
@@ -40,6 +41,7 @@ export function PhotoLibraryPicker({ snapshot, selectedIds: selected, onChange, 
   const [stage, setStage] = useState<PickerStage>(() => libraries.length === 1 ? { kind: 'albums', library: libraries[0] } : { kind: 'libraries' });
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const [thumbnailSize, setThumbnailSize] = useThumbnailSize('picker');
   const scroll = useRef<HTMLDivElement>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   const library = stage.kind === 'libraries' ? null : stage.library;
@@ -74,6 +76,7 @@ export function PhotoLibraryPicker({ snapshot, selectedIds: selected, onChange, 
       </div>
       {stage.kind === 'photos' && <div className="photo-picker-tools">
         <div className="search-field"><Search size={16} /><input disabled={disabled} aria-label={t('搜索当前相簿照片', 'Search photos in this album')} placeholder={t('搜索照片', 'Search photos')} value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} />{query && <IconButton disabled={disabled} label={t('清空搜索', 'Clear Search')} onClick={() => { setQuery(''); setPage(0); }}><X size={14} /></IconButton>}</div>
+        <ThumbnailSizeSlider value={thumbnailSize} onChange={setThumbnailSize} disabled={disabled} />
       </div>}
       <div ref={scroll} className="photo-picker-scroll" aria-label={t('图库照片', 'Library photos')}>
       {!!missingIds.length && <div className="photo-picker-missing" role="status"><span>{t(`${missingIds.length} 张已选照片记录缺失`, `Missing selected photos: ${missingIds.length}`)}</span>{missingIds.map((id) => <button type="button" className="text-button" disabled={disabled} key={id} onClick={() => toggle(id)} aria-label={t(`移除第 ${order.get(id)} 张缺失照片`, `Remove missing photo ${order.get(id)}`)}>{t(`移除第 ${order.get(id)} 张`, `Remove ${order.get(id)}`)}<X size={12} /></button>)}</div>}
@@ -84,7 +87,7 @@ export function PhotoLibraryPicker({ snapshot, selectedIds: selected, onChange, 
         <span className="photo-picker-album-preview" aria-hidden="true">{item.photos[0] ? <PhotoImage photo={item.photos[0]} lazy /> : <Images size={22} />}</span>
         <span className="photo-picker-album-name">{item.name}</span><span className="photo-picker-album-count">{t(`${item.photos.length} 张`, photoCount(item.photos.length))}</span><ChevronRight size={16} />
       </button>)}</div> : <EmptyState title={t('还没有相簿', 'No albums yet')} />)}
-      {stage.kind === 'photos' && (filtered.length ? <div className="photo-picker-grid">{filtered.slice(actualPage * PHOTO_PAGE_SIZE, (actualPage + 1) * PHOTO_PAGE_SIZE).map((photo) => <button key={photo.id} type="button" className={`photo-picker-item ${order.has(photo.id) ? 'is-selected' : ''}`} aria-pressed={order.has(photo.id)} disabled={disabled || (!order.has(photo.id) && maxSelection !== undefined && selected.length >= maxSelection)} aria-label={`${order.has(photo.id) ? t('取消选择', 'Deselect') : t('选择', 'Select')} ${photo.title || photo.originalName}`} onClick={() => toggle(photo.id)}>
+      {stage.kind === 'photos' && (filtered.length ? <div className="photo-picker-grid" style={{ '--thumbnail-size': `${thumbnailSize}px` } as CSSProperties}>{filtered.slice(actualPage * PHOTO_PAGE_SIZE, (actualPage + 1) * PHOTO_PAGE_SIZE).map((photo) => <button key={photo.id} type="button" className={`photo-picker-item ${order.has(photo.id) ? 'is-selected' : ''}`} aria-pressed={order.has(photo.id)} disabled={disabled || (!order.has(photo.id) && maxSelection !== undefined && selected.length >= maxSelection)} aria-label={`${order.has(photo.id) ? t('取消选择', 'Deselect') : t('选择', 'Select')} ${photo.title || photo.originalName}`} onClick={() => toggle(photo.id)}>
         <PhotoImage photo={photo} lazy /><span className="photo-picker-check" aria-hidden="true">{order.has(photo.id) ? <><Check size={12} />{order.get(photo.id)}</> : <span />}</span>
       </button>)}</div> : <EmptyState title={album?.photos.length ? t('没有找到照片', 'No photos found') : t('相簿还没有照片', 'This album has no photos yet')} />)}
       </div>

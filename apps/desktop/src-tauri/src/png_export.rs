@@ -5,10 +5,37 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn file_stem(title: &str, default_title: &str) -> String {
+#[derive(Clone, Copy)]
+enum ExportFormat {
+    Png,
+    Jpeg,
+}
+
+impl ExportFormat {
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Jpeg => "jpg",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Png => "PNG",
+            Self::Jpeg => "JPEG",
+        }
+    }
+
+    fn matches_extension(self, extension: &str) -> bool {
+        extension.eq_ignore_ascii_case(self.extension())
+            || matches!(self, Self::Jpeg) && extension.eq_ignore_ascii_case("jpeg")
+    }
+}
+
+fn file_stem(title: &str, default_title: &str, format: ExportFormat) -> String {
     let title = title.trim();
     let title = match title.rsplit_once('.') {
-        Some((stem, extension)) if extension.eq_ignore_ascii_case("png") => stem,
+        Some((stem, extension)) if format.matches_extension(extension) => stem,
         _ => title,
     };
     let mut stem = String::new();
@@ -56,6 +83,25 @@ pub(crate) fn write_png(
     default_title: &str,
     write: impl FnOnce(&mut BufWriter<&mut File>) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
+    write_image(directory, title, default_title, ExportFormat::Png, write)
+}
+
+pub(crate) fn write_jpeg(
+    directory: &Path,
+    title: &str,
+    default_title: &str,
+    write: impl FnOnce(&mut BufWriter<&mut File>) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    write_image(directory, title, default_title, ExportFormat::Jpeg, write)
+}
+
+fn write_image(
+    directory: &Path,
+    title: &str,
+    default_title: &str,
+    format: ExportFormat,
+    write: impl FnOnce(&mut BufWriter<&mut File>) -> Result<(), String>,
+) -> Result<PathBuf, String> {
     if !directory.is_absolute() || !directory.is_dir() {
         return Err(tr(
             "导出目录无效，请重新选择目录",
@@ -63,13 +109,15 @@ pub(crate) fn write_png(
         )
         .into());
     }
-    let stem = file_stem(title, default_title);
+    let stem = file_stem(title, default_title, format);
+    let extension = format.extension();
+    let label = format.label();
     let mut number = 1u64;
     let (path, mut file) = loop {
         let name = if number == 1 {
-            format!("{stem}.png")
+            format!("{stem}.{extension}")
         } else {
-            format!("{stem} ({number}).png")
+            format!("{stem} ({number}).{extension}")
         };
         let path = directory.join(name);
         // An exclusive create also protects existing names on removable drives.
@@ -79,8 +127,8 @@ pub(crate) fn write_png(
             Err(error) if error.kind() == ErrorKind::PermissionDenied && path.is_dir() => {}
             Err(error) => {
                 return Err(display_format!(
-                    "无法在所选目录创建 PNG：{error}",
-                    "Could not create a PNG in the selected folder: {error}"
+                    "无法在所选目录创建 {label}：{error}",
+                    "Could not create a {label} in the selected folder: {error}"
                 ))
             }
         }
@@ -97,13 +145,13 @@ pub(crate) fn write_png(
     if let Err(error) = result {
         fs::remove_file(&path).map_err(|cleanup| {
             display_format!(
-                "写入 PNG 失败：{error}。无法清理未完成的文件 {}：{cleanup}", "Could not write the PNG: {error}. Could not clean up the incomplete file {}: {cleanup}",
+                "写入 {label} 失败：{error}。无法清理未完成的文件 {}：{cleanup}", "Could not write the {label}: {error}. Could not clean up the incomplete file {}: {cleanup}",
                 path.display()
             )
         })?;
         return Err(display_format!(
-            "写入 PNG 失败：{error}",
-            "Could not write the PNG: {error}"
+            "写入 {label} 失败：{error}",
+            "Could not write the {label}: {error}"
         ));
     }
     Ok(path)
@@ -145,6 +193,36 @@ mod tests {
         assert!(result.unwrap_err().contains("test write error"));
         assert_eq!(fs::read(&existing).unwrap(), b"untouched");
         assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn jpeg_names_are_safe_and_failed_writes_preserve_existing_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let existing = directory.path().join("_COM1.jpg");
+        fs::write(&existing, b"untouched").unwrap();
+        let result = write_jpeg(directory.path(), "COM1.JPEG", "拍摄策划", |writer| {
+            writer
+                .write_all(b"unfinished")
+                .map_err(|error| error.to_string())?;
+            Err("test JPEG write error".into())
+        });
+        assert!(result.unwrap_err().contains("test JPEG write error"));
+        assert_eq!(fs::read(&existing).unwrap(), b"untouched");
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+        assert_eq!(
+            write_jpeg(
+                directory.path(),
+                "../子目录\\成片.JPG",
+                "拍摄策划",
+                |_| Ok(())
+            )
+            .unwrap(),
+            directory.path().join("_子目录_成片.jpg")
+        );
+        assert_eq!(
+            write_jpeg(directory.path(), "...", "拍摄策划", |_| Ok(())).unwrap(),
+            directory.path().join("拍摄策划.jpg")
+        );
     }
 
     #[test]

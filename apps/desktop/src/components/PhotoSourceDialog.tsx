@@ -8,6 +8,7 @@ import { Busy, EmptyState, Modal } from './ui';
 import { PhotoLibraryPicker } from './PhotoPicker';
 import { PhotoSelectionControls } from './PhotoSelectionControls';
 import { PhotoSourceGrid } from './PhotoSourceGrid';
+import { ThumbnailSizeSlider, useThumbnailSize } from './ThumbnailSize';
 import { useToast } from './ToastProvider';
 import { usePhotoSourceImport } from './use-photo-source-import';
 import './photo-picker.css';
@@ -28,6 +29,12 @@ export interface PhotoSourceDialogProps {
 }
 type Source = 'library' | 'local' | 'link';
 
+function pastedLinks(text: string) {
+  const normalized = text.replace(/(https?)\\:\/\//gi, '$1://');
+  const links = normalized.match(/https?:\/\/[^\s<>"'“”‘’【】《》「」『』，。！？；：、（）]+/gi);
+  return links?.join(' ');
+}
+
 function LinkImportProgress({ total, ready, onStop }: { total: number | null; ready: number; onStop?: () => void }) {
   const text = total === null ? t('正在读取帖子…', 'Loading post…') : t(`已获取 ${ready} / ${total} 张`, `Loaded ${ready} of ${total}`);
   return <>
@@ -47,6 +54,7 @@ export function PhotoSourceDialog({ snapshot, selectedIds = [], library, groupId
   const [selected, setSelected] = useState(() => allowLibrary ? [...new Set(selectedIds)] : []);
   const [pendingSelected, setPendingSelected] = useState<string[]>([]);
   const [input, setInput] = useState('');
+  const [thumbnailSize, setThumbnailSize] = useThumbnailSize('picker');
   const [review, setReview] = useState<{ draft: CurationDraft; chosenIds: string[]; skippedForLimit: number } | null>(null);
   const linkHintId = useId();
   const session = usePhotoSourceImport({ library, groupId, onBusyChange });
@@ -133,10 +141,14 @@ export function PhotoSourceDialog({ snapshot, selectedIds = [], library, groupId
     onCommit={(keepIds) => finish(review.draft, keepIds, review.chosenIds, review.skippedForLimit)} onCancel={cancelReview} />;
   return <Modal title={title} onClose={() => void close()} closeDisabled={session.committing || session.cleaning} wide glass>
     <div className="photo-picker photo-source">
-      <div className="photo-source-tabs segmented" role="group" aria-label={t('照片来源', 'Photo source')}>
-        {([...(allowLibrary ? [['library', t('图库', 'Library')]] as const : []), ['local', t('本地', 'Local')], ['link', t('链接', 'Link')]] as const).map(([value, label]) =>
-          <button key={value} type="button" className={source === value ? 'active' : ''} aria-pressed={source === value}
-            disabled={session.committing || session.cleaning} onClick={() => void changeSource(value)}>{label}</button>)}
+      <div className="photo-source-toolbar">
+        <div className="photo-source-tabs segmented" role="group" aria-label={t('照片来源', 'Photo source')}>
+          {([...(allowLibrary ? [['library', t('图库', 'Library')]] as const : []), ['local', t('本地', 'Local')], ['link', t('链接', 'Link')]] as const).map(([value, label]) =>
+            <button key={value} type="button" className={source === value ? 'active' : ''} aria-pressed={source === value}
+              disabled={session.committing || session.cleaning} onClick={() => void changeSource(value)}>{label}</button>)}
+        </div>
+        {source === 'link' && !session.cleaning && (session.linkProgress?.photos.length ?? pendingPhotos.length) > 0 &&
+          <ThumbnailSizeSlider value={thumbnailSize} onChange={setThumbnailSize} disabled={session.committing} />}
       </div>
       {source === 'library' ? <PhotoLibraryPicker snapshot={snapshot} selectedIds={selected} onChange={setSelected} maxSelection={maxSelection} disabled={session.busy} actions={<>
         <button type="button" className="button" disabled={session.committing || session.cleaning} onClick={() => void close()}>{t('取消', 'Cancel')}</button>
@@ -146,13 +158,22 @@ export function PhotoSourceDialog({ snapshot, selectedIds = [], library, groupId
           <div className="search-field"><Link2 size={16} /><input autoFocus aria-label={t('小红书或 Instagram 链接', 'Xiaohongshu or Instagram link')}
             aria-describedby={showLinkProgress ? undefined : linkHintId} placeholder={t('粘贴链接', 'Paste a link')}
             value={input} disabled={session.busy} onChange={(event) => setInput(event.target.value)}
+            onPaste={(event) => {
+              const field = event.currentTarget;
+              if (field.selectionStart !== 0 || field.selectionEnd !== field.value.length) return;
+              const text = event.clipboardData.getData('text/plain');
+              const links = pastedLinks(text);
+              if (!links || links === text) return;
+              event.preventDefault();
+              setInput(links);
+            }}
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); if (!session.busy && input.trim()) void prepare(); } }} /></div>
           <button type="button" className="button" disabled={session.busy || !input.trim()} onClick={() => void prepare()}>{t('获取图片', 'Get Photos')}</button>
         </div>}
         {source === 'link' && <div className="photo-source-link-meta">{showLinkProgress
           ? <LinkImportProgress total={session.linkProgress ? session.linkProgress.total : pendingPhotos.length}
             ready={session.linkProgress?.photos.length ?? pendingPhotos.length} onStop={session.linkProgress ? () => void session.clear() : undefined} />
-          : <p id={linkHintId} className="muted photo-source-link-hint">{t('仅支持单篇小红书笔记或 Instagram 帖子的链接。', 'Use a link to a single Xiaohongshu or Instagram post.')}</p>}</div>}
+          : <p id={linkHintId} className="muted photo-source-link-hint">{t('粘贴整段分享文案即可自动提取链接。仅支持单篇小红书笔记或 Instagram 帖子。', 'Paste the full share text to extract the link automatically. Only one Xiaohongshu or Instagram post is supported at a time.')}</p>}</div>}
         {session.cleaning || (source === 'local' && (session.preparing || session.committing)) ? <div className="photo-source-wait">
           <Busy label={session.cleaning ? t('正在取消…', 'Canceling…') : session.committing ? t('正在导入照片…', 'Importing photos…') : t('正在准备照片…', 'Preparing photos…')} />
           {session.preparing && <button type="button" className="button" onClick={() => void session.clear()}>{t('取消', 'Cancel')}</button>}</div>
@@ -163,6 +184,7 @@ export function PhotoSourceDialog({ snapshot, selectedIds = [], library, groupId
           </div>
           : session.draft || session.linkProgress ? <PhotoSourceGrid
             photos={session.linkProgress?.photos ?? pendingPhotos} selectedIds={[...selected, ...pendingSelected]} totalSelected={totalSelected}
+            thumbnailSize={thumbnailSize}
             maxSelection={maxSelection} disabled={session.committing} previewOnly={session.linkProgress !== null}
             loadingNext={loadingNextPhoto} onToggle={togglePending} emptyTitle={t('没有可选择的照片', 'No photos to select')} />
             : <div className="photo-source-empty"><EmptyState title={t('从链接获取照片', 'Get Photos from a Link')} /></div>}

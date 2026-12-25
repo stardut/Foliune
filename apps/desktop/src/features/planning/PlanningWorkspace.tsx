@@ -8,7 +8,7 @@ import type { LibrarySnapshot, Photo } from '../../lib/types';
 import * as planningApi from '../../lib/planning-api';
 import { Busy, EmptyState, IconButton, WorkspaceHeader } from '../../components/ui';
 import { PlanDetail } from './PlanDetail';
-import { comparePlanExecutionDate, errorMessage, planSearchText, shotCount } from './plan-content';
+import { comparePlanExecutionDate, errorMessage, planSearchText } from './plan-content';
 import './planning.css';
 
 export function PlanningWorkspace({ snapshot, photos, onSnapshot, onDirtyChange, onBusyChange, initialPlan, onBackToSearch }: {
@@ -67,7 +67,7 @@ export function PlanningWorkspace({ snapshot, photos, onSnapshot, onDirtyChange,
     </WorkspaceHeader>
     <div className="planning-home-content">
       {loading ? <Busy label={t('正在读取策划', 'Loading shoot plans')} /> : error ? <div className="planning-load-error"><p className="form-error" role="alert">{error}</p><button type="button" className="button" onClick={() => { setLoading(true); refresh(); }}>{t('重新读取', 'Reload')}</button></div> : <>
-        {planCount > 0 && <div className="search-field"><Search size={17} /><input aria-label={t('搜索策划', 'Search Shoot Plans')} placeholder={t('搜索策划、场景或参考意图', 'Search plans, scenes, or reference notes')} value={query} onChange={(event) => setQuery(event.target.value)} />{query && <IconButton label={t('清空搜索', 'Clear Search')} onClick={() => setQuery('')}><X size={15} /></IconButton>}</div>}
+        {planCount > 0 && <div className="search-field"><Search size={17} /><input aria-label={t('搜索策划', 'Search Shoot Plans')} placeholder={t('搜索策划、分组或备注', 'Search plans, groups, or notes')} value={query} onChange={(event) => setQuery(event.target.value)} />{query && <IconButton label={t('清空搜索', 'Clear Search')} onClick={() => setQuery('')}><X size={15} /></IconButton>}</div>}
         {!planCount ? <EmptyState title={t('写下下一次拍摄的想法', 'Plan Your Next Shoot')} action={<button type="button" className="button" onClick={() => setActive('new')}><Plus size={15} />{t('新建策划', 'New Plan')}</button>} /> : !filtered.length ? <EmptyState title={t('没有找到策划', 'No Shoot Plans Found')} /> : <div className="plan-list">
           {filtered.map((plan) => <PlanListItem key={plan.id} plan={plan} photosById={photosById} onOpen={() => setActive(plan)} />)}
         </div>}
@@ -81,7 +81,7 @@ function PlanListItem({ plan, photosById, onOpen }: {
 }) {
   const titleId = useId();
   const [failedSources, setFailedSources] = useState<ReadonlySet<string>>(() => new Set());
-  const references = plan.parts.flatMap((part) => part.references);
+  const references = [...plan.references, ...plan.parts.flatMap((part) => part.references)];
   const photoIds = new Set(references.map((reference) => reference.photoId));
   const previews = Array.from(photoIds, (id) => photosById.get(id))
     .filter((photo): photo is Photo => !!photo?.originalAvailable && photo.thumbnailAvailable
@@ -90,10 +90,8 @@ function PlanListItem({ plan, photosById, onOpen }: {
   const shootTime = plan.shootDate.trim() === plan.executionDate ? '' : plan.shootDate;
   const timeAndLocation = [shootTime, plan.location].filter(Boolean).join(' · ');
   const dateAndLocationId = `${titleId}-date-location`;
-  const excerptId = `${titleId}-excerpt`;
   const countsId = `${titleId}-counts`;
-  const shots = shotCount(plan);
-  const descriptionIds = [dateAndLocationId, plan.concept && excerptId, countsId].filter(Boolean).join(' ');
+  const descriptionIds = [dateAndLocationId, countsId].filter(Boolean).join(' ');
 
   return <button type="button" className="plan-list-item" aria-labelledby={titleId} aria-describedby={descriptionIds} onClick={onOpen}>
     <span className="plan-list-copy">
@@ -102,10 +100,9 @@ function PlanListItem({ plan, photosById, onOpen }: {
         {plan.executionDate ? <span className="plan-list-date">{t('执行日期 ', 'Shoot Date ')}<time dateTime={plan.executionDate}>{plan.executionDate}</time></span> : t('未设执行日期', 'No Shoot Date')}
         {timeAndLocation && ` · ${timeAndLocation}`}
       </span>
-      {plan.concept && <span id={excerptId} className="plan-list-excerpt">{plan.concept}</span>}
       <span id={countsId} className="plan-list-meta">{t(
-        `${plan.parts.length} 个场景 · ${shots} 个镜头 · ${references.length} 张场景参考`,
-        `${plan.parts.length} ${plan.parts.length === 1 ? 'scene' : 'scenes'} · ${shots} ${shots === 1 ? 'shot' : 'shots'} · ${references.length} ${references.length === 1 ? 'scene reference' : 'scene references'}`,
+        `${plan.parts.length + (plan.references.length ? 1 : 0)} 组参考图 · ${references.length} 张照片`,
+        `${plan.parts.length + (plan.references.length ? 1 : 0)} reference groups · ${references.length} photos`,
       )}</span>
     </span>
     {previews.length > 0 && <span className="plan-list-previews" aria-hidden="true">

@@ -41,7 +41,7 @@
 .library-workspace .photo-canvas.virtual-photo-wall { --photo-wall-bleed: 24px; position: relative; display: block; margin-inline: 0; overflow-anchor: none; }
 .library-workspace .virtual-photo-wall .photo-wall-unit { position: absolute; }
 .library-workspace .virtual-photo-wall .photo-item { position: absolute; min-width: 0; }
-.library-workspace .virtual-photo-wall.grid .photo-image { height: 100%; aspect-ratio: auto; }
+.library-workspace .virtual-photo-wall.grid .photo-image { min-height: 0; height: 100%; aspect-ratio: auto; }
 .library-workspace .virtual-photo-wall .image-unavailable:has(.work-photo-unavailable) { min-height: 0; height: 100%; }
 .library-workspace .virtual-photo-wall .work-photo-unavailable { max-height: 100%; padding: 6px; overflow: hidden; }
 .library-workspace .virtual-photo-wall .work-photo-unavailable > svg { flex-shrink: 0; margin-bottom: 6px; }
@@ -169,6 +169,7 @@
 .album-discarded-label { flex-shrink: 0; padding: 2px 7px; border-radius: 4px; background: var(--soft); color: var(--muted); font-size: 11px; }
 .album-return { flex-shrink: 0; min-height: 32px; padding: 4px 0; font-size: 12px; color: var(--muted); }
 .album-return:hover { color: var(--ink); }
+.album-view-controls { display: flex; align-items: center; gap: 12px; }
 .album-view-options { display: flex; gap: 2px; }
 .album-view-options .icon-button.is-active { background: var(--control-hover); border-color: var(--control-edge); box-shadow: inset 0 1px 0 var(--edge-light); }
 .album-info-count { margin: 0; color: var(--muted); font-size: 12px; }
@@ -176,6 +177,12 @@
   .album-detail-header { gap: 8px; }
   .library-workspace .album-detail-title h1 { font-size: 21px; }
   .album-detail-title { gap: 8px; }
+}
+@media (max-width: 720px) {
+  .album-detail-header:has(.thumbnail-size-slider) { grid-template-columns: 36px minmax(0, 1fr) 36px; }
+  .album-detail-header:has(.thumbnail-size-slider) .album-view-controls { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+  .album-detail-header:has(.thumbnail-size-slider) > :last-child { grid-column: 3; grid-row: 1; }
+  .library-workspace .search-group-heading .workspace-tools { flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* Single-photo browsing shares the shell with the wall and uses space, not a mat, to frame the original. */

@@ -59,10 +59,10 @@ function focusWallPhoto(canvas: HTMLDivElement | null, index: number, backwards:
   return true;
 }
 
-export function PhotoCanvas({ ref, photos, sections, selected, onSelect, onPreview, onMenu, layout, compactAlbumPair = false, emptyAction, onRelink, busy, onLayoutReady, restore, onRestored, onReveal }: PhotoActions & {
+export function PhotoCanvas({ ref, photos, sections, selected, onSelect, onPreview, onMenu, layout, gridThumbnailSize = 160, compactAlbumPair = false, emptyAction, onRelink, busy, onLayoutReady, restore, onRestored, onReveal }: PhotoActions & {
   ref?: Ref<PhotoCanvasHandle>;
   photos: Photo[]; sections?: [string, Photo[]][]; selected: string[];
-  layout: 'exhibition' | 'grid'; compactAlbumPair?: boolean; emptyAction?: ReactNode; onLayoutReady?: () => void;
+  layout: 'exhibition' | 'grid'; gridThumbnailSize?: number; compactAlbumPair?: boolean; emptyAction?: ReactNode; onLayoutReady?: () => void;
   restore?: WallPhotoRestore; onRestored?: (restore: WallPhotoRestore) => void;
   onReveal?: (elements: readonly Element[]) => void;
 }) {
@@ -77,7 +77,7 @@ export function PhotoCanvas({ ref, photos, sections, selected, onSelect, onPrevi
       heading, photos: items.map(({ id, width, height }) => ({ id, width, height })),
     })),
   }), [photos, sections, compactAlbumPair]);
-  const wall = usePhotoWall(canvasRef, contentKey, layout);
+  const wall = usePhotoWall(canvasRef, contentKey, layout, gridThumbnailSize);
   useImperativeHandle(ref, () => {
     function viewportPhoto(preferredId?: string) {
       const canvas = canvasRef.current;

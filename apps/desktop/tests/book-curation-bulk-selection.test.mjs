@@ -20,7 +20,8 @@ const { build } = createRequire(require.resolve('vite/package.json'))('esbuild')
 const bundle = await build({
   stdin: {
     contents: `export { BookCreator } from './apps/desktop/src/features/books/BookCreator';
-      export { CurationWorkspace } from './apps/desktop/src/features/CurationWorkspace';`,
+      export { CurationWorkspace } from './apps/desktop/src/features/CurationWorkspace';
+      export { ToastProvider } from './apps/desktop/src/components/ToastProvider';`,
     resolveDir: process.cwd(),
   },
   bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', packages: 'external',
@@ -28,7 +29,7 @@ const bundle = await build({
 });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(require, module, module.exports);
-const { BookCreator, CurationWorkspace } = module.exports;
+const { BookCreator, CurationWorkspace, ToastProvider } = module.exports;
 const thumbnailUrl = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const photo = (id) => ({
   id, library: 'collection', title: id, originalName: `${id}.jpg`,
@@ -54,7 +55,7 @@ async function scenario(Component, props, run) {
     await act(async () => element.click());
   };
   try {
-    await act(async () => root.render(h(Component, props)));
+    await act(async () => root.render(h(ToastProvider, null, h(Component, props))));
     await run({ container, button, click });
   } finally {
     await act(async () => root.unmount());

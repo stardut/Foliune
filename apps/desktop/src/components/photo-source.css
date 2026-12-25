@@ -1,4 +1,5 @@
-.photo-source-tabs { align-self: flex-start; margin-bottom: 22px; }
+.photo-source-toolbar { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.photo-source-tabs { flex-shrink: 0; }
 .photo-source-input { display: flex; flex-shrink: 0; align-items: center; gap: 12px; margin-bottom: 22px; }
 .photo-source-input .search-field { flex: 1; max-width: none; margin: 0; }
 .photo-source-input .search-field input { min-height: 34px; }

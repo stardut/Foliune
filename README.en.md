@@ -46,7 +46,7 @@ Give photographs the screen. Play them in order or at random, let the beat guide
 
 ### Shoot planning
 
-Bring references and practical details into one plan: the theme, scenes, lighting, and shot list, with styling, props, and equipment gathered in one place. Choose a local folder for the long PNG, then take it along to the shoot on your phone.
+Add the time, location, styling, props and lenses. Drag reference photos between groups and add a short note to each group. Export a two-column JPEG for your phone. Longer plans split into multiple images at group boundaries when possible.
 
 ![Foliune shoot plan with an overview, preparation notes, and scene references](docs/screenshots/shoot-planning.png)
 

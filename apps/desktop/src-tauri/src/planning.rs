@@ -9,9 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use tauri::{AppHandle, State};
 
-pub const MAX_REFERENCES: usize = 120;
-pub const MAX_SCENE_REFERENCES: usize = 3;
-pub const MAX_PARTS: usize = 20;
+pub const MAX_PARTS: usize = 21;
 pub const MAX_SHOTS: usize = 100;
 pub const MAX_TEXT: usize = 20_000;
 pub const MAX_TITLE: usize = 200;
@@ -84,6 +82,8 @@ pub struct ShootPlanInput {
     pub props: String,
     #[serde(default)]
     pub equipment: String,
+    #[serde(default)]
+    pub pack_reminder: String,
     pub preparation: String,
     pub references: Vec<PlanReference>,
     pub parts: Vec<PlanPart>,
@@ -238,6 +238,7 @@ fn migrate_v1(conn: &Connection) -> Result<(), String> {
                     shoot_date: row.get(3)?,
                     location: row.get(4)?,
                     team: row.get(5)?,
+                    pack_reminder: String::new(),
                     preparation: row.get(9)?,
                     deliverables: String::new(),
                     visual_direction: String::new(),
@@ -330,11 +331,12 @@ fn validate(conn: &Connection, input: &ShootPlanInput) -> Result<(), String> {
         &input.styling,
         &input.props,
         &input.equipment,
+        &input.pack_reminder,
         &input.preparation,
     ] {
         content_refs::text(value, tr("策划内容", "Plan content"), MAX_TEXT)?;
     }
-    if input.parts.len() > MAX_PARTS {
+    if input.parts.len() + usize::from(!input.references.is_empty()) > MAX_PARTS {
         return Err(display_format!(
             "拍摄组最多 {MAX_PARTS} 组",
             "A plan can contain up to {MAX_PARTS} scenes"
@@ -350,12 +352,6 @@ fn validate(conn: &Connection, input: &ShootPlanInput) -> Result<(), String> {
         return Err(display_format!(
             "目标画面总数最多 {MAX_SHOTS} 个",
             "A plan can contain up to {MAX_SHOTS} shots"
-        ));
-    }
-    if references(input).count() > MAX_REFERENCES {
-        return Err(display_format!(
-            "策划参考总数最多 {MAX_REFERENCES} 个",
-            "A plan can contain up to {MAX_REFERENCES} references"
         ));
     }
     let mut seen = HashSet::new();
@@ -506,19 +502,6 @@ fn save_inner(
         return Err(tr("请选择执行日期", "Choose a shoot date").into());
     }
     validate(&tx, &input)?;
-    for (index, part) in input.parts.iter().enumerate() {
-        if part.references.len() > MAX_SCENE_REFERENCES {
-            let title = part.title.trim();
-            let name = if title.is_empty() {
-                display_format!("场景 {}", "Scene {}", index + 1)
-            } else {
-                display_format!("场景 {}「{title}」", "Scene {} “{title}”", index + 1)
-            };
-            return Err(display_format!(
-                "{name}最多 {MAX_SCENE_REFERENCES} 张参考图，请整理后保存", "{name} can have up to {MAX_SCENE_REFERENCES} reference photos. Remove extras before saving."
-            ));
-        }
-    }
     let now = db::next_revision(previous);
     let id = id
         .map(str::to_owned)

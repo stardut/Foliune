@@ -1,0 +1,41 @@
+.plan-board { min-width: 0; }
+.plan-board-group { position: relative; min-width: 0; margin: 0 0 32px; padding: 0; }
+.plan-board-heading { display: flex; align-items: center; gap: 12px; min-height: 38px; margin-bottom: 15px; }
+.plan-board-number { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: .04em; flex-shrink: 0; }
+.planning-workspace .plan-board-title { flex: 1; width: 100%; min-width: 0; padding: 5px 0; color: var(--ink); font-size: 19px; font-weight: 500; line-height: 1.45; background: transparent; border: 1px solid transparent; border-radius: 3px; resize: none; overflow: hidden; box-shadow: none; }
+.planning-workspace .plan-board-title:hover:not(:disabled) { border-bottom-color: var(--control-line); }
+.planning-workspace .plan-board-title:focus:not(:disabled) { border-bottom-color: var(--focus-border); }
+.plan-board-group-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.plan-board-group:hover .plan-board-group-actions, .plan-board-group:focus-within .plan-board-group-actions { opacity: 1; pointer-events: auto; }
+.plan-board-group-actions .icon-button { width: 28px; height: 30px; }
+.planning-workspace .plan-board-note { display: block; width: 100%; margin: -5px 0 17px; padding: 4px 0; color: var(--muted); font-size: 13px; line-height: 1.6; background: transparent; border: 1px solid transparent; border-radius: 3px; resize: none; overflow: hidden; box-shadow: none; white-space: pre-wrap; }
+.planning-workspace .plan-board-note:focus { border-bottom-color: var(--focus-border); }
+.plan-board-references, .plan-board-photos { min-width: 0; }
+.plan-board-photos { display: flex; flex-direction: column; gap: 8px; }
+.plan-board-row { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.plan-board-photo { position: relative; margin: 0; min-width: 0; flex-shrink: 0; }
+.plan-board-view { display: block; position: relative; width: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--ink); cursor: pointer; overflow: hidden; user-select: none; touch-action: pan-y; }
+.plan-board-view .image-asset { width: 100%; height: 100%; }
+.plan-board-view .image-asset > img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.plan-board-view .missing-photo { height: 100%; }
+.plan-board-view .missing-photo p { display: none; }
+.plan-board-missing { display: grid; height: 100%; place-items: center; color: var(--muted); background: var(--photo-mat); font-size: 12px; }
+.plan-board-photo-actions { position: absolute; right: 6px; bottom: 6px; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.plan-board-photo-actions .icon-button { width: 28px; height: 26px; color: #f4f4f5; background: #17181aeb; border: 1px solid #ffffff26; border-radius: 7px; box-shadow: 0 1px 4px #00000038; }
+.plan-board-photo-actions .icon-button:hover:not(:disabled) { background: #303136f5; border-color: #ffffff40; }
+.plan-board-photo:hover .plan-board-photo-actions, .plan-board-photo:focus-within .plan-board-photo-actions { opacity: 1; pointer-events: auto; }
+.plan-board-references > .plan-board-pick { margin-top: 6px; min-height: 30px; font-size: 12px; }
+.plan-board-photos:empty + .plan-board-pick { margin-top: 0; }
+.plan-board-empty { display: grid; place-items: center; min-height: 180px; }
+.plan-board-add { margin: 0 0 10px; }
+.plan-board.is-dragging, .plan-board.is-dragging .plan-board-view { cursor: grabbing; }
+.plan-board-photo.is-source { opacity: .42; }
+.plan-board-photo.is-drop-before::before, .plan-board-photo.is-drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--focus); border-radius: 1px; z-index: 1; }
+.plan-board-photo.is-drop-before::before { left: -5px; }
+.plan-board-photo.is-drop-after::after { right: -5px; }
+.plan-board-group.is-drop-group::after { content: ''; position: absolute; inset: -8px; border: 1px solid var(--focus-border); border-radius: 5px; pointer-events: none; }
+:root[data-input-mode="keyboard"] .plan-board-view:focus-visible { outline: 1px solid var(--focus); outline-offset: 3px; }
+:root[data-input-mode="keyboard"] .planning-workspace :is(.plan-board-title, .plan-board-note):focus-visible { border-bottom-color: var(--focus); outline: none; }
+@media (max-width: 620px) { .plan-board-group { margin-bottom: 28px; } .plan-board-heading { gap: 8px; } .planning-workspace .plan-board-title { font-size: 17px; } }
+@media (hover: none) { .plan-board-photo-actions, .plan-board-group-actions { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .plan-board-photo-actions, .plan-board-group-actions { transition: none; } }

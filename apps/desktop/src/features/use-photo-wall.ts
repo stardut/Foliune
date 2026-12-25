@@ -13,12 +13,13 @@ function remember(key: string, layout: PhotoWallLayout) {
   if (layoutCache.size > 3) layoutCache.delete(layoutCache.keys().next().value!);
 }
 
-export function usePhotoWall(canvasRef: RefObject<HTMLDivElement | null>, contentKey: string, mode: 'exhibition' | 'grid') {
+export function usePhotoWall(canvasRef: RefObject<HTMLDivElement | null>, contentKey: string, mode: 'exhibition' | 'grid', gridThumbnailSize: number) {
   const [bounds, setBounds] = useState({ width: 1120, viewportHeight: 880, bleed: 24, measured: false });
+  const thumbnailSize = mode === 'grid' ? gridThumbnailSize : undefined;
   const input = useMemo<WallLayoutInput>(() => ({
-    ...JSON.parse(contentKey) as Pick<WallLayoutInput, 'sections' | 'compactAlbumPair'>, layout: mode, ...bounds,
-  }), [contentKey, mode, bounds]);
-  const key = useMemo(() => JSON.stringify([contentKey, mode, bounds]), [contentKey, mode, bounds]);
+    ...JSON.parse(contentKey) as Pick<WallLayoutInput, 'sections' | 'compactAlbumPair'>, layout: mode, ...bounds, gridThumbnailSize: thumbnailSize,
+  }), [contentKey, mode, bounds, thumbnailSize]);
+  const key = useMemo(() => JSON.stringify([contentKey, mode, bounds, thumbnailSize]), [contentKey, mode, bounds, thumbnailSize]);
   const [computed, setComputed] = useState<PublishedWall | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const grid = useMemo(() => mode === 'grid' ? photoWallLayout(input) : null, [input, mode]);

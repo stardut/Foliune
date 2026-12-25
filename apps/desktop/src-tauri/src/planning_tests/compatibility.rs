@@ -127,49 +127,36 @@ fn planning_invalid_scene_focal_length_rolls_back_without_losing_saved_content()
 }
 
 #[test]
-fn planning_scene_reference_limit_allows_drafts_and_three_and_rolls_back_four() {
+fn planning_groups_accept_more_than_three_references_and_preserve_validation() {
     let (_dir, store, ids) = setup(4);
     let mut conn = store.connection.lock().unwrap();
     let mut draft = input(&[]);
     draft.parts = vec![part(), part()];
-    draft.parts[1].title = "窗边".into();
-    draft.parts[1].shot_list = "01 全身\n02 半身".into();
-    draft.parts[1].references = ids[..3]
-        .iter()
-        .map(|id| reference(id, "场景参考"))
-        .collect();
-    // Shot references keep their existing independent allowance.
-    let mut frame = shot(&ids[0], "回头");
-    frame.references = ids.iter().map(|id| reference(id, "画面参考")).collect();
-    draft.parts[1].shots = vec![frame];
+    draft.parts[1].references = ids.iter().map(|id| reference(id, "参考")).collect();
     let saved = planning::save(&mut conn, None, draft).unwrap();
-    let before: String = conn
-        .query_row("SELECT document_json FROM shoot_plans", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    let mut invalid = saved.input.clone();
-    invalid.parts[1]
-        .references
-        .push(reference(&ids[3], "第四张"));
-    let error = planning::save(&mut conn, Some(&saved.id), invalid.clone()).unwrap_err();
-    assert!(error.contains("场景 2「窗边」"), "{error}");
-    assert!(error.contains("最多 3 张"), "{error}");
-    invalid.parts[1].title.clear();
-    let error = planning::save(&mut conn, None, invalid).unwrap_err();
-    assert!(error.contains("场景 2"), "{error}");
-    assert_eq!(planning::list(&conn).unwrap(), [saved.clone()]);
-    let after: String = conn
-        .query_row("SELECT document_json FROM shoot_plans", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(before, after);
+    assert_eq!(saved.input.parts[1].references.len(), 4);
     planning::validate_all(&conn).unwrap();
     let mut invalid = saved.input.clone();
     invalid.parts[0].shot_list = "中".repeat(planning::MAX_TEXT + 1);
     assert!(planning::save(&mut conn, Some(&saved.id), invalid).is_err());
     assert_eq!(planning::list(&conn).unwrap(), [saved]);
+}
+
+#[test]
+fn planning_group_capacity_counts_legacy_overall_references_as_a_group() {
+    let (_dir, store, ids) = setup(1);
+    let mut conn = store.connection.lock().unwrap();
+    for overall in [false, true] {
+        let mut draft = input(if overall { &ids } else { &[] });
+        draft.parts = (0..planning::MAX_PARTS - usize::from(overall))
+            .map(|_| part())
+            .collect();
+        let saved = planning::save(&mut conn, None, draft).unwrap();
+        let mut invalid = saved.input.clone();
+        invalid.parts.push(part());
+        assert!(planning::save(&mut conn, Some(&saved.id), invalid).is_err());
+        planning::delete(&mut conn, &saved.id).unwrap();
+    }
 }
 
 #[test]
@@ -196,11 +183,8 @@ fn planning_old_v2_four_scene_references_survive_reopen_and_backup_restore() {
     .unwrap();
     planning::validate_all(&conn).unwrap();
     assert_eq!(planning::list(&conn).unwrap(), [saved.clone()]);
-    assert!(
-        planning::save(&mut conn, Some(&saved.id), saved.input.clone())
-            .unwrap_err()
-            .contains("最多 3 张")
-    );
+    planning::save(&mut conn, Some(&saved.id), saved.input.clone()).unwrap();
+    saved = planning::list(&conn).unwrap().remove(0);
     drop(conn);
     drop(store);
     let store = Store::open(dir.path().join("managed")).unwrap();
@@ -287,10 +271,11 @@ fn planning_old_v2_shared_preparation_defaults_survive_reopen_backup_and_resave(
     draft.parts = vec![part()];
     draft.parts[0].styling = "旧场景造型与道具保持原位".into();
     let mut saved = planning::save(&mut conn, None, draft).unwrap();
-    conn.execute_batch("UPDATE shoot_plans SET document_json=json_remove(document_json,'$.input.styling','$.input.props','$.input.equipment')").unwrap();
+    conn.execute_batch("UPDATE shoot_plans SET document_json=json_remove(document_json,'$.input.styling','$.input.props','$.input.equipment','$.input.packReminder')").unwrap();
     saved.input.styling.clear();
     saved.input.props.clear();
     saved.input.equipment.clear();
+    saved.input.pack_reminder.clear();
     planning::init(&conn).unwrap();
     assert_eq!(planning::list(&conn).unwrap(), [saved.clone()]);
     drop(conn);
@@ -314,7 +299,7 @@ fn planning_old_v2_shared_preparation_defaults_survive_reopen_backup_and_resave(
         })
         .unwrap();
     let document: serde_json::Value = serde_json::from_str(&document).unwrap();
-    for field in ["styling", "props", "equipment"] {
+    for field in ["styling", "props", "equipment", "packReminder"] {
         assert_eq!(document["input"][field], "");
     }
 }
@@ -329,7 +314,7 @@ fn planning_shared_preparation_rejects_long_or_nul_text_atomically() {
             row.get(0)
         })
         .unwrap();
-    for field in ["styling", "props", "equipment"] {
+    for field in ["styling", "props", "equipment", "packReminder"] {
         for invalid in ["中".repeat(planning::MAX_TEXT + 1), "非法\0内容".into()] {
             let mut value = serde_json::to_value(&saved.input).unwrap();
             value[field] = json!(invalid);

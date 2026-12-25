@@ -1285,7 +1285,7 @@ test('宽窗混合结果预览六张，缩回窄窗保留可见选择并转移�
 
 const searchPlans = [{
   id: 'shoot', title: '人像习作', executionDate: '2026-11-05', updatedAt: '2026-11-05T12:00:00Z', references: [],
-  parts: [{ title: '树林', shotList: '历史自由清单', references: [], shots: [{
+  parts: [{ title: '树林', description: '短焦透过树叶拍摄林间虚化。', shotList: '历史自由清单', references: [], shots: [{
     title: '逆光肖像', references: [{ id: 'ref', photoId: 'collection-loose', intent: '短焦透过树叶拍摄林间虚化。' }],
   }] }],
 }];
@@ -1313,7 +1313,7 @@ test('统一搜索独立读取、重试和筛选，策划显示深层命中片�
       assert.ok(container.querySelector('[aria-label="查看全部画册"]'));
       assert.equal(container.querySelector('[aria-label="查看全部策划"]'), null, '已经完整显示的分组不重复提供入口');
       assert.equal(container.querySelector('[data-search-result^="books:"] img').getAttribute('src'), loose.thumbnailUrl);
-      assert.match(container.querySelector('[data-search-result^="planning:"] .search-result-detail').textContent, /树林 · 逆光肖像 · 参考意图：.*林间/);
+      assert.match(container.querySelector('[data-search-result^="planning:"] .search-result-detail').textContent, /树林：.*林间/);
       await act(async () => failModel(new Error('索引不可读')));
       assert.match(container.querySelector('[role="alert"]').textContent, /无法读取模特：索引不可读/);
       assert.deepEqual(groupNames(), ['照片', '画册', '策划']);

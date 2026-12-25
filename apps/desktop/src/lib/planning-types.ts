@@ -43,6 +43,7 @@ export interface ShootPlanInput {
   styling: string;
   props: string;
   equipment: string;
+  packReminder: string;
   preparation: string;
   references: PlanReference[];
   parts: PlanPart[];
@@ -55,13 +56,11 @@ export interface ShootPlan extends ShootPlanInput {
 }
 
 // Keep these limits aligned with planning.rs and planning_export.rs.
-export const PLAN_MAX_REFERENCES = 120;
-export const PLAN_MAX_SCENE_REFERENCES = 3;
-export const PLAN_MAX_PARTS = 20;
+export const PLAN_MAX_PARTS = 21;
 export const PLAN_MAX_SHOTS = 100;
 export const PLAN_MAX_TEXT = 20_000;
 export const PLAN_MAX_TITLE = 200;
 export const PLAN_MAX_DATE = 100;
-export const PLAN_PNG_MAX_EDGE = 32_768;
-export const PLAN_PNG_MAX_PIXELS = 40_000_000;
-export const PLAN_PNG_MAX_BYTES = 64 * 1024 * 1024;
+export const PLAN_JPEG_MAX_EDGE = 32_768;
+export const PLAN_JPEG_MAX_PIXELS = 40_000_000;
+export const PLAN_JPEG_MAX_BYTES = 64 * 1024 * 1024;

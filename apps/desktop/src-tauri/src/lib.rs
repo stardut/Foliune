@@ -245,7 +245,7 @@ pub fn run() {
             planning::plans_list,
             planning::plans_save,
             planning::plans_delete,
-            planning_export::plans_export_png,
+            planning_export::plans_export_jpeg,
             social::social_list,
             social::social_save,
             social::social_delete,

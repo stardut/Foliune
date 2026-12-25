@@ -17,6 +17,7 @@ export interface WallLayoutInput {
   width: number;
   viewportHeight: number;
   bleed: number;
+  gridThumbnailSize?: number;
   compactAlbumPair?: boolean;
 }
 
@@ -25,7 +26,7 @@ const MAX_EXHIBITION_PHOTOS = 128;
 const NEXT_EXHIBITION_BATCH = 96;
 
 // Each batch appends exact coordinates. Earlier units never move as the wall grows.
-export function* photoWallLayoutBatches({ sections, layout, width, viewportHeight, bleed, compactAlbumPair }: WallLayoutInput): Generator<PhotoWallBatch> {
+export function* photoWallLayoutBatches({ sections, layout, width, viewportHeight, bleed, compactAlbumPair, gridThumbnailSize = 160 }: WallLayoutInput): Generator<PhotoWallBatch> {
   let units: WallUnit[] = [];
   let top = 0;
   let offset = 0;
@@ -64,9 +65,9 @@ export function* photoWallLayoutBatches({ sections, layout, width, viewportHeigh
         }
       }
     } else {
-      const columns = Math.max(1, Math.floor((width + 24) / (160 + 24)));
+      const columns = Math.max(1, Math.floor((width + 24) / (gridThumbnailSize + 24)));
       const tileWidth = (width - (columns - 1) * 24) / columns;
-      const height = Math.max(140, tileWidth / 1.2);
+      const height = Math.max(gridThumbnailSize * .875, tileWidth / 1.2);
       for (let start = 0; start < section.photos.length; start += columns) {
         if (start) top += 28;
         units.push({ top, height, left: 0, tiles: section.photos.slice(start, start + columns).map((_, column) => ({

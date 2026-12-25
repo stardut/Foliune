@@ -1,4 +1,5 @@
 import './fixtures/chinese-interface.mjs';
+import { photoWallWorkerPlugin } from './fixtures/photo-wall-worker-plugin.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
@@ -21,6 +22,7 @@ const { createElement: h, act, StrictMode } = require('react');
 const { createRoot } = require('react-dom/client');
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const bundle = await build({
+  plugins: [photoWallWorkerPlugin],
   stdin: {
     contents: `export { PhotoDetail } from './src/features/PhotoDetail';
       export { PlanDetail } from './src/features/planning/PlanDetail';
@@ -73,8 +75,7 @@ test('旧策划仍能读取，保存和保存并返回时要求补选有效执�
     plan, snapshot: { photos: [], groups: [], memberships: [] }, photos: [], onSnapshot: noop,
     onClose: () => { closed = true; }, onSaved: noop, onDeleted: noop, onDirtyChange: noop, onBusyChange: noop,
   }), async (container) => {
-    assert.match(container.querySelector('.plan-meta').textContent, /执行日期未设置/);
-    await click(button(container, '编辑'));
+    assert.match(container.querySelector('.plan-overview-fields').textContent, /日期选择日期/);
     await enter(container.querySelector('[name="title"]'), '改后的日出');
     const trigger = container.querySelector('[name="executionDate"]');
     const expectDateError = async () => {

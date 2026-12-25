@@ -87,6 +87,7 @@ pub(crate) fn input(ids: &[String]) -> ShootPlanInput {
         styling: "自然妆／低马尾／白衬衫".into(),
         props: "透明雨伞／旧书".into(),
         equipment: "机身／35mm／85mm／反光板".into(),
+        pack_reminder: "备用电池".into(),
         preparation: "提前沟通肖像授权".into(),
         references: ids.iter().map(|id| reference(id, "整体气质")).collect(),
         parts: vec![],
@@ -220,6 +221,7 @@ fn planning_validation_and_reference_failure_roll_back_the_whole_save() {
         "styling",
         "props",
         "equipment",
+        "packReminder",
         "preparation",
     ] {
         let mut value = base.clone();
@@ -234,17 +236,14 @@ fn planning_validation_and_reference_failure_roll_back_the_whole_save() {
     let mut valid = input(&[]);
     valid.parts = vec![part()];
     valid.parts[0].shots = vec![shot(&ids[0], "")];
-    valid.references = (0..planning::MAX_REFERENCES - 1)
+    valid.references = (0..150)
         .map(|_| reference(&ids[0], ""))
         .collect();
     let draft = planning::save(&mut conn, None, valid.clone()).unwrap();
     planning::delete(&mut conn, &draft.id).unwrap();
     let mut invalids = vec![];
     let mut invalid = valid.clone();
-    invalid.references.push(reference(&ids[0], ""));
-    invalids.push(invalid);
-    let mut invalid = valid.clone();
-    invalid.parts = (0..21).map(|_| part()).collect();
+    invalid.parts = (0..planning::MAX_PARTS).map(|_| part()).collect();
     invalids.push(invalid);
     let mut invalid = input(&[]);
     invalid.parts = vec![part()];
@@ -456,51 +455,90 @@ fn planning_restore_preserves_plans_migrates_old_backups_and_rejects_partial_or_
 }
 
 #[test]
-fn planning_png_export_validates_content_and_preserves_existing_destinations() {
+fn planning_jpeg_export_validates_content_and_preserves_existing_destinations() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("plan.png");
+    let path = dir.path().join("plan.jpg");
     fs::write(&path, b"existing").unwrap();
     let mut valid = Cursor::new(Vec::new());
     RgbImage::from_pixel(108, 500, Rgb([230, 230, 230]))
-        .write_to(&mut valid, image::ImageFormat::Png)
+        .write_to(&mut valid, image::ImageFormat::Jpeg)
         .unwrap();
     let bytes = valid.into_inner();
-    for invalid in [&b"not png"[..], &bytes[..40], &[]] {
-        assert!(planning_export::export_png(dir.path(), "plan", invalid).is_err());
+    let mut png = Cursor::new(Vec::new());
+    RgbImage::new(1, 1)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    for invalid in [&b"not jpeg"[..], &bytes[..40], &[], png.get_ref()] {
+        assert!(planning_export::export_jpeg(dir.path(), "plan", invalid).is_err());
         assert_eq!(fs::read(&path).unwrap(), b"existing");
     }
     let mut oversized = Cursor::new(Vec::new());
     RgbImage::new(32_769, 1)
-        .write_to(&mut oversized, image::ImageFormat::Png)
+        .write_to(&mut oversized, image::ImageFormat::Jpeg)
         .unwrap();
-    assert!(planning_export::export_png(dir.path(), "plan", &oversized.into_inner()).is_err());
-    // A checksum-correct IHDR isolates the pixel budget from the edge limit.
+    assert!(planning_export::export_jpeg(dir.path(), "plan", &oversized.into_inner()).is_err());
+    // Update the JPEG frame dimensions to isolate the pixel budget from the edge limit.
     let mut too_many_pixels = bytes.clone();
-    too_many_pixels[16..20].copy_from_slice(&8000u32.to_be_bytes());
-    too_many_pixels[20..24].copy_from_slice(&5001u32.to_be_bytes());
-    let mut crc = u32::MAX;
-    for byte in &too_many_pixels[12..29] {
-        crc ^= u32::from(*byte);
-        for _ in 0..8 {
-            crc = (crc >> 1) ^ (0xedb88320 & (0u32.wrapping_sub(crc & 1)));
-        }
-    }
-    too_many_pixels[29..33].copy_from_slice(&(!crc).to_be_bytes());
+    let frame = too_many_pixels
+        .windows(2)
+        .position(|marker| marker == [0xff, 0xc0])
+        .unwrap();
+    too_many_pixels[frame + 5..frame + 7].copy_from_slice(&5001u16.to_be_bytes());
+    too_many_pixels[frame + 7..frame + 9].copy_from_slice(&8000u16.to_be_bytes());
     assert!(
-        planning_export::export_png(dir.path(), "plan", &too_many_pixels)
+        planning_export::export_jpeg(dir.path(), "plan", &too_many_pixels)
             .unwrap_err()
             .contains("4000 万")
     );
     assert_eq!(fs::read(&path).unwrap(), b"existing");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
-    let exported = planning_export::export_png(dir.path(), "plan", &bytes).unwrap();
-    assert_eq!(exported, dir.path().join("plan (2).png"));
+    let exported = planning_export::export_jpeg(dir.path(), "plan", &bytes).unwrap();
+    assert_eq!(exported, dir.path().join("plan (2).jpg"));
     assert_eq!(fs::read(&exported).unwrap(), bytes);
+    assert_eq!(
+        image::guess_format(&fs::read(&exported).unwrap()).unwrap(),
+        image::ImageFormat::Jpeg
+    );
     assert_eq!(fs::read(&path).unwrap(), b"existing");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
-    assert!(planning_export::export_png(&dir.path().join("missing"), "plan", &bytes).is_err());
-    assert!(planning_export::export_png(&path, "plan", &bytes).is_err());
-    assert!(planning_export::export_png(Path::new("."), "plan", &bytes).is_err());
+    assert!(planning_export::export_jpeg(&dir.path().join("missing"), "plan", &bytes).is_err());
+    assert!(planning_export::export_jpeg(&path, "plan", &bytes).is_err());
+    assert!(planning_export::export_jpeg(Path::new("."), "plan", &bytes).is_err());
+}
+
+#[test]
+fn planning_jpeg_binary_request_preserves_unicode_metadata_and_rejects_malformed_payloads() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("拍摄 空间+%&");
+    fs::create_dir(&directory).unwrap();
+    let metadata =
+        serde_json::to_vec(&json!({ "directory": directory, "title": "窗边 + % & 人像.JPEG" }))
+            .unwrap();
+    let mut image = Cursor::new(Vec::new());
+    RgbImage::from_pixel(108, 100, Rgb([230, 230, 230]))
+        .write_to(&mut image, image::ImageFormat::Jpeg)
+        .unwrap();
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
+    payload.extend_from_slice(&metadata);
+    payload.extend_from_slice(image.get_ref());
+    let exported = planning_export::export_jpeg_payload(&payload).unwrap();
+    assert_eq!(exported, directory.join("窗边 + % & 人像.jpg"));
+    assert_eq!(fs::read(&exported).unwrap(), *image.get_ref());
+    for invalid in [
+        &[][..],
+        &[0u8, 0, 0],
+        &u32::MAX.to_le_bytes(),
+        &payload[..4],
+        &payload[..4 + metadata.len()],
+        &payload[..4 + metadata.len() + 40],
+    ] {
+        assert!(planning_export::export_jpeg_payload(invalid).is_err());
+    }
+    let mut invalid_json = payload.clone();
+    invalid_json[4] = b'!';
+    assert!(planning_export::export_jpeg_payload(&invalid_json).is_err());
+    assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
 }
 
 #[path = "planning_tests/compatibility.rs"]

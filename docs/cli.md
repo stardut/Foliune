@@ -56,15 +56,17 @@ foliune-cli album set-region "$album_id" 'Île-de-France' --skip-gps --json
 
 ## 策划参考图
 
-在桌面端打开策划，进入编辑，在「参考图」里批量选图后保存。`plan show` 的 `references` 数组按保存顺序给出整案参考图，每项包含条目 `id`、`photoId` 和 `intent`。场景参考仍位于 `parts[].references`。保存策划仍需有效的执行日期。
+在桌面策划分组里选图并保存。用 `plan show` 的 `parts[].references` 按顺序读取每组参考图，每项含 `id`、`photoId` 和历史字段 `intent`。非空的顶层 `references` 在桌面保存后归入首组。保存仍需有效日期。
 
 ```sh
 foliune-cli plan search '窗边人像' --json
 foliune-cli plan show "$plan_id" --json
 foliune-cli photo preview "$photo_id" --output ./reference.jpg --json
-printf '%s\n' '{"visualDirection":"用窗边侧光，保留背景暗部。"}' |
+printf '%s\n' '{"equipment":"35mm、85mm"}' |
   foliune-cli plan update "$plan_id" --file - --revision "$revision" --json
 ```
+
+`packReminder` 保存用户填写的收包提醒，例如 `{"packReminder":"带备用电池和读卡器"}`；不从道具或器材字段生成。新建时可省略，部分更新未提交此字段时保留当前值，提交空串可清空。桌面保留历史值，不在页面或长图展示。
 
 创建的最小 JSON 可用 `{"title":"窗边人像","executionDate":"2026-11-20"}`。更新场景时提交完整的场景 ID 列表。对已有场景，只提供 `id` 和要改的字段即可。新建的场景、镜头、参考条目应提供各自唯一的 ID。参考图用现有照片 ID，镜头优先级为 `normal`、`must` 或 `try`。
 

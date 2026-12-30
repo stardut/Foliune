@@ -32,7 +32,7 @@ On macOS, use AirDrop to share the originals of selected photographs or an entir
 
 ### Photobooks
 
-Choose photographs from your collections and personal work. Start with an automatic layout, then decide which photographs belong side by side and which deserve a page of their own. Break the sequence into chapters and adjust the framing while keeping the originals intact.
+Group and sequence photographs from your collections and personal work. Create a book in one click or preview seven designs with your own photographs. Drag spreads to reorder them, swap photographs, adjust crops and add text on the page. Reordering your photo pool leaves the layout intact.
 
 Turn one page at a time or view a full spread. When you’re ready to share the book, export it as a standalone HTML file.
 

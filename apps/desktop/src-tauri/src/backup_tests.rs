@@ -52,6 +52,8 @@ fn backup_restore_adds_to_current_library_and_keeps_stable_photo_and_book_refs()
             page_width: 1200,
             page_height: 900,
             chapters: vec![BookChapter {
+                x: None,
+                y: None,
                 id: "chapter".into(),
                 title: "第一章".into(),
                 photo_ids: vec![id.clone()],
@@ -649,6 +651,8 @@ fn restore_keeps_current_membership_state_and_reports_conflicting_relationships(
                 page_width: 1200,
                 page_height: 900,
                 chapters: vec![BookChapter {
+                    x: None,
+                    y: None,
                     id: "chapter".into(),
                     title: String::new(),
                     photo_ids: vec![hidden.clone()],

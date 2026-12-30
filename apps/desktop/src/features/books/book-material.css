@@ -1,0 +1,113 @@
+/* Screen-only binding. Artwork geometry and the flat document stay in book-paper.css. */
+.book-material[data-binding] {
+  --binding-cloth: #cfc3a6;
+  --binding-board: #948770;
+  --binding-edge: repeating-linear-gradient(#c9c3b6 0, #dfdbd3 1px, #a7a49c 1.45px, #d7d2c8 2px);
+  --binding-grain: .051;
+  --binding-bend: 1;
+  --binding-coat: linear-gradient(142deg, #ffffff11, transparent 52%, #00000011);
+  --binding-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.91' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h180v180H0z' filter='url(%23n)' opacity='.62'/%3E%3C/svg%3E");
+  --binding-weave: repeating-linear-gradient(90deg, #ffffff00 0 1px, #58472f52 1px 1.7px, #ffffff55 1.7px 2.4px, #00000000 2.4px 3.4px), repeating-linear-gradient(0deg, #ffffff00 0 .6px, #6d5b354a .6px 1.1px, #ffffff33 1.1px 1.6px, #00000000 1.6px 2.7px), var(--binding-noise);
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  gap: 0;
+  filter: drop-shadow(0 2px 2px #00000077) drop-shadow(2px 10px 9px #00000055) drop-shadow(12px 22px 30px #00000044);
+}
+.book-material[data-binding]::before, .book-material[data-binding]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: 3px 5px 4px 3px;
+}
+.book-material[data-binding]::before {
+  z-index: -2;
+  inset: -.65% -.82% -1.25%;
+  background: var(--binding-board);
+  box-shadow: inset 1px 1px #ffffff60, inset -2px -2px 2px #00000077;
+}
+.book-material[data-binding]::after {
+  z-index: -1;
+  inset: 1px -.45% -.9%;
+  background: var(--binding-edge);
+  box-shadow: inset 0 -1px 1px #00000044, inset 3px 1px 2px #ffffffcc, inset -3px 1px 2px #00000022;
+}
+.book-material[data-binding] > .book-page { box-shadow: none; }
+.book-material[data-view='cover']::before, .book-material[data-view='back']::before { inset: 0 -1px -4px 0; }
+.book-material[data-view='cover']::after, .book-material[data-view='back']::after { inset: 1% .5% -2px 2%; }
+.book-material[data-view='cover'] > .book-page, .book-material[data-view='back'] > .book-page { border-radius: 3px 5px 4px 3px; }
+.book-material[data-view='spread'] > .book-page:first-child { border-radius: 1px 3% 1% 1px / 2px 1.4% .9% 1px; }
+.book-material[data-view='spread'] > .book-page:nth-child(2) { border-radius: 3% 1px 1px 1% / 1.4% 2px 1px .9%; }
+.book-material[data-view='single'] > .book-page { border-radius: 1px 2px 2px 1px; }
+.book-material[data-view='single']::before { inset: -.2% -.35% -.6%; }
+.book-material[data-view='single']::after { inset: 1px -.2% -.4%; }
+/* This span deliberately has no stacking context: grain stays below photos,
+   while the separate lighting plane sits over the bound edge. Neither receives input. */
+.book-material > .book-page > .book-surface { display: block; position: absolute; inset: 0; pointer-events: none; }
+.book-material > .book-page > .book-surface::before, .book-material > .book-page > .book-surface::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.book-material > .book-page > .book-surface::before { z-index: 0; background: var(--binding-noise); background-size: 180px 180px; opacity: var(--binding-grain); mix-blend-mode: multiply; }
+.book-material > .book-page > .book-surface::after { z-index: 6; opacity: var(--binding-bend); }
+.book-material[data-view='cover'] > .book-page > .book-surface::after, .book-material[data-view='back'] > .book-page > .book-surface::after {
+  background: linear-gradient(90deg, #00000077, #ffffff33 .9%, #ffffff09 2%, #00000011 3.1%, #00000033 3.85%, #ffffff44 4.55%, transparent 5.6%, transparent 99.4%, #00000033), var(--binding-coat);
+  box-shadow: inset 0 1px 1px #ffffff77, inset 0 -1px 2px #00000055;
+}
+.book-material[data-view='back'] > .book-page > .book-surface::after { transform: scaleX(-1); }
+.book-material[data-view='spread'] > .book-page:first-child > .book-surface::after {
+  background: linear-gradient(90deg, #00000022, transparent .7%, transparent 64%, #60442205 76%, #ffffff24 87%, #6f4b2412 94%, #33251738 98%, #180f0866 99.8%, #120f0ba6);
+}
+.book-material[data-view='spread'] > .book-page:nth-child(2) > .book-surface::after {
+  transform: scaleX(-1);
+  background: linear-gradient(90deg, #00000022, transparent 1%, transparent 65%, #ffffff11 85%, #664e2d10 93%, #211c1333 98.9%, #160c0459);
+}
+.book-material[data-view='single'] > .book-page > .book-surface::after { background: linear-gradient(90deg, #00000020, #ffffff12 .8%, transparent 3.5%, transparent 95%, #0000000c); box-shadow: inset 0 1px #ffffff44, inset 0 -1px #00000022; }
+.book-material[data-view='single'] > .book-page[data-side='left'] > .book-surface::after { transform: scaleX(-1); }
+
+/* A · linen boards and a recessed photographic plate. */
+.book-material[data-binding='gallery'][data-view='cover'] > .book-page, .book-material[data-binding='gallery'][data-view='back'] > .book-page { background-color: var(--binding-cloth); }
+.book-material[data-binding='gallery'][data-view='cover'] > .book-page > .book-surface::before, .book-material[data-binding='gallery'][data-view='back'] > .book-page > .book-surface::before { background-image: var(--binding-weave); background-size: auto, auto, 180px 180px; opacity: .46; }
+.book-material[data-binding='gallery'][data-view='cover'] > .book-page > h2 { text-shadow: 0 1px #ffffff77, 0 -1px #16130d40; }
+.book-material[data-binding='gallery'][data-view='cover'] > .book-page > .book-photo { outline: .13cqw solid #574b3633; box-shadow: 0 1px #ffffff99, 0 -1px 1px #31281d70; }
+.book-material[data-binding='gallery'][data-view='cover'] > .book-page > .book-photo::after { content: ''; position: absolute; inset: 0; z-index: 2; box-shadow: inset 0 .25cqw .65cqw #00000044; pointer-events: none; }
+
+/* B · a thinner coated jacket; the broad reflection stays deliberately faint. */
+.book-material[data-binding='editorial'] { --binding-board: #913b2c; --binding-grain: .018; --binding-bend: .72; --binding-coat: linear-gradient(118deg, #ffffff25, #ffffff04 24%, transparent 49%, #0000000c); }
+.book-material[data-binding='editorial']::before { inset: -.35% -.45% -.7%; }
+.book-material[data-binding='editorial']::after { inset: 1px -.25% -.5%; }
+
+/* C · dark woven cloth, with less reflected light than the coated book. */
+.book-material[data-binding='cinema'] { --binding-board: #0c1112; --binding-grain: .035; --binding-bend: .65; --binding-coat: linear-gradient(142deg, #ffffff08, transparent 52%, #00000014); --binding-edge: repeating-linear-gradient(#353e3d 0, #63706a 1px, #222a29 1.45px, #49544e 2px); }
+.book-material[data-binding='cinema'][data-view='cover'] > .book-page > .book-surface::before, .book-material[data-binding='cinema'][data-view='back'] > .book-page > .book-surface::before { background-image: var(--binding-weave); background-size: auto, auto, 180px 180px; opacity: .32; mix-blend-mode: soft-light; }
+.book-material[data-binding='cinema'][data-view='cover'] > .book-page > h2 { text-shadow: 0 .08cqw .15cqw #00000099, 0 -.07cqw .1cqw #ffffff22; }
+
+/* D · a light flexible binding; its pale-blue wrap keeps its original geometry. */
+.book-material[data-binding='hiyori'] { --binding-board: #839599; --binding-grain: .031; --binding-bend: .76; --binding-coat: linear-gradient(142deg, #ffffff0c, transparent 52%, #0000000b); }
+.book-material[data-binding='hiyori']::before { inset: -.3% -.45% -.7%; }
+.book-material[data-binding='hiyori']::after { inset: 1px -.25% -.5%; }
+.book-material[data-binding='hiyori'][data-view='cover'] > .book-page::after { box-shadow: 0 .6cqw .8cqw #00000033, inset .7cqw 0 .5cqw #00000011; }
+
+/* E · dense uncoated stock; texture is visible on paper, never on the photos. */
+.book-material[data-binding='studio'] { --binding-board: #94958a; --binding-grain: .085; --binding-bend: .8; --binding-coat: linear-gradient(142deg, #ffffff09, transparent 52%, #00000009); }
+.book-material[data-binding='studio']::before { inset: -.4% -.55% -.8%; }
+
+/* F · warm paper and thread. The stitches and photographic prints are document art. */
+.book-material[data-binding='diary'] { --binding-board: #805b3d; --binding-grain: .075; --binding-bend: .85; --binding-coat: linear-gradient(142deg, #ffffff0b, transparent 52%, #00000014); --binding-edge: repeating-linear-gradient(#c9bc96 0, #f0e6c6 1px, #ae9b75 1.45px, #e6d9b6 2px); }
+.book-material[data-binding='diary'][data-view='cover'] > .book-page > .book-surface::before, .book-material[data-binding='diary'][data-view='back'] > .book-page > .book-surface::before { opacity: .11; }
+.book-material[data-binding='diary'][data-view='spread'] > .book-page > .book-surface::after { opacity: .67; }
+
+/* G · low-gloss photographic binding; do not wash out the printed image. */
+.book-material[data-binding='bleed'] { --binding-board: #121417; --binding-grain: .024; --binding-bend: .42; --binding-coat: linear-gradient(142deg, #ffffff0b, transparent 52%, #00000009); --binding-edge: repeating-linear-gradient(#73766f 0, #deddd2 1px, #434944 1.45px, #a3a79b 2px); }
+.book-material[data-binding='bleed'][data-view='cover'] > .book-page > .book-surface::after, .book-material[data-binding='bleed'][data-view='back'] > .book-page > .book-surface::after { opacity: .78; }
+
+@media (max-width: 640px) {
+  .book-material[data-binding] { filter: drop-shadow(0 2px 2px #00000066) drop-shadow(2px 8px 9px #00000044); }
+  .book-material[data-binding]::before { inset: -.3% -.5% -.8%; }
+  .book-material[data-binding]::after { inset: 1px -.25% -.5%; }
+}
+@media print {
+  .book-material[data-binding] { filter: none !important; }
+  .book-material[data-binding]::before, .book-material[data-binding]::after, .book-material > .book-page > .book-surface, .book-material[data-binding='gallery'] > .book-page > .book-photo::after { display: none !important; }
+  .book-material[data-binding] > .book-page, .book-material[data-binding] > .book-page > .book-photo { border-radius: 0 !important; box-shadow: none !important; outline: none !important; }
+  .book-material[data-binding='gallery'] > .book-page[data-role] { background-color: #f9f7f0; }
+  .book-material[data-binding] > .book-page > h2 { text-shadow: none !important; }
+  .book-material[data-binding='hiyori'][data-view='cover'] > .book-page::after { box-shadow: none; }
+}

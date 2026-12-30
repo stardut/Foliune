@@ -1,0 +1,94 @@
+/* Cold light is clipped to the material rim, leaving photograph pixels untouched. */
+.book-desk .book-cold-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.book-desk .book-cold-glint[data-lit="true"] { opacity: 1; }
+.book-desk .book-cold-glint-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.1px;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.book-desk .book-cold-glint-rim::before,
+.book-desk .book-cold-glint-face {
+  content: '';
+  position: absolute;
+  width: 220px;
+  height: 160px;
+  top: -80px;
+  left: -110px;
+  background: radial-gradient(ellipse, #eff8ffb8, #c8e2ff30 48%, transparent 73%);
+  transform: translate3d(var(--glint-x, 0px), var(--glint-y, 0px), 0);
+}
+.book-desk .book-cold-glint-face { display: none; }
+.book-desk :is(.book-liquid-switch,.book-editor-tools,.spread-stage-text-panel,.spread-stage-layout-panel) > .book-cold-glint > .book-cold-glint-face {
+  display: block;
+  width: 140px;
+  height: 100px;
+  left: -70px;
+  top: -50px;
+  background: radial-gradient(ellipse, #dcecff12, transparent 72%);
+}
+.book-desk .book-liquid-switch,
+.book-desk .book-liquid-rail { position: relative; isolation: isolate; }
+.book-desk .book-liquid-switch { touch-action: pan-y; user-select: none; }
+.book-desk .book-liquid-switch > .book-cold-glint { border-radius: 21px; }
+.book-desk .book-liquid-switch > .book-cold-glint > .book-cold-glint-rim { display: none; }
+.book-desk .book-liquid-switch > button,
+.book-desk .book-liquid-rail > button { position: relative; z-index: 1; }
+.book-editor.book-desk .book-liquid-switch > button.active,
+.book-editor.book-desk .book-liquid-rail > button.active {
+  background: transparent;
+  box-shadow: none;
+  color: #f8fbff;
+  text-shadow: 0 1px 4px #14162452;
+}
+.book-editor.book-desk .book-liquid-switch > button.active::before,
+.book-editor.book-desk .book-liquid-rail > button.active::before { display: none; }
+.book-desk .book-liquid-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 21px;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 380ms cubic-bezier(.2,.8,.2,1), opacity 140ms ease;
+  will-change: transform;
+}
+.book-desk .book-liquid-lens[data-visible="true"] { opacity: 1; }
+.book-desk .book-liquid-rail .book-liquid-lens { border-radius: 50%; }
+.book-desk .book-liquid-lens > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gel);
+  box-shadow: var(--elastic);
+}
+.book-desk .book-liquid-lens > span::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(137deg,#ffffff80,#fffffff2 14%,#ffffff25 36%,#ffffff10 58%,#ffffffba 86%,#ffffff50);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.book-desk .book-liquid-switch[data-dragging="true"] .book-liquid-lens { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .book-desk .book-liquid-lens { transition: none; will-change: auto; }
+  .book-desk .book-cold-glint { display: none; }
+}

@@ -3,12 +3,22 @@ use std::ffi::c_void;
 use tauri::{App, Emitter, EventTarget, Manager, WebviewWindow};
 
 extern "C" {
+    fn foliune_set_book_titlebar(window: *mut c_void, active: bool);
     fn foliune_observe_fullscreen(
         window: *mut c_void,
         context: *mut c_void,
         changed: extern "C" fn(*const c_void, bool),
         release: extern "C" fn(*mut c_void),
     );
+}
+
+#[tauri::command]
+pub fn set_book_titlebar(window: WebviewWindow, active: bool) -> Result<(), String> {
+    window
+        .with_webview(move |view| unsafe {
+            foliune_set_book_titlebar(view.ns_window(), active);
+        })
+        .map_err(|error| error.to_string())
 }
 
 extern "C" fn changed(context: *const c_void, fullscreen: bool) {

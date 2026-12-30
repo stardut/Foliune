@@ -1,6 +1,5 @@
-/* Offline display faces for shelf covers only. Importing registers the fonts;
-   cover components opt in explicitly. App chrome, book pages and HTML export
-   keep their existing font systems. Sources and licences accompany the files. */
+/* Offline display faces for shelf covers and explicitly selected book typography.
+   Sources and licences accompany the files; application chrome keeps its font system. */
 @font-face {
   font-family: 'Foliune Cover CJK';
   src: url('../../assets/fonts/book-covers/lxgw-wenkai-regular.woff2') format('woff2');

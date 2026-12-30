@@ -67,7 +67,7 @@ async function scenario(fixture, run) {
 
 test('启动检查一次，设置页仍可手动检查，检查不开始下载', async () => {
   let checks = 0;
-  let versions = [null, '0.2.0'];
+  let versions = [null, { version: '0.2.0', notes: null }];
   await scenario({
     info: async () => ({ currentVersion: '0.1.0', enabled: true }),
     check: async () => { checks++; return versions.shift(); },
@@ -80,6 +80,7 @@ test('启动检查一次，设置页仍可手动检查，检查不开始下载',
     assert.equal(checks, 2);
     assert.match(container.textContent, /新版本 0\.2\.0/);
     assert(button('立即更新'));
+    assert.equal(container.querySelector('.settings-update-notes'), null);
   });
 });
 
@@ -99,7 +100,7 @@ test('一次点击直达完整更新，模态在下载、验签、安装和重�
   let container;
   await scenario({
     info: async () => ({ currentVersion: '0.1.0', enabled: true }),
-    check: async () => '0.2.0',
+    check: async () => ({ version: '0.2.0', notes: null }),
     install: (version, progress) => {
       assert.equal(version, '0.2.0');
       assert(container.querySelector('dialog[open]'), '原生更新开始前模态已经打开');
@@ -144,7 +145,7 @@ test('失败留在同一个模态，下载、安装和重启可按阶段重试',
   let container;
   await scenario({
     info: async () => ({ currentVersion: '0.1.0', enabled: true }),
-    check: async () => '0.2.0',
+    check: async () => ({ version: '0.2.0', notes: null }),
     install: (version, progress) => {
       assert.equal(version, '0.2.0');
       calls++;
@@ -186,7 +187,7 @@ test('已知可用版本时重新检查失败，仍可更新该版本', async ()
   let checks = 0;
   await scenario({
     info: async () => ({ currentVersion: '0.1.0', enabled: true }),
-    check: async () => { if (++checks === 1) return '0.2.0'; throw '暂时无法检查更新'; },
+    check: async () => { if (++checks === 1) return { version: '0.2.0', notes: null }; throw '暂时无法检查更新'; },
     install: () => new Promise(() => {}),
   }, async ({ container, click, button }) => {
     await click('检查更新');
@@ -194,6 +195,32 @@ test('已知可用版本时重新检查失败，仍可更新该版本', async ()
     assert(button('立即更新'));
     await click('立即更新');
     assert(container.querySelector('dialog[open]'));
+  });
+});
+
+test('检查更新展示当前版本的结构化更新日志', async () => {
+  const notes = {
+    title: 'Foliune 0.2.0',
+    summary: '更从容地整理和欣赏照片。',
+    items: [
+      { title: '相簿目录', description: '按目录组织作品与收藏相簿。' },
+      { title: '相簿导航', description: '保留侧栏切换前的浏览位置。' },
+    ],
+  };
+  await scenario({
+    info: async () => ({ currentVersion: '0.1.0', enabled: true }),
+    check: async () => ({ version: '0.2.0', notes }),
+    install: () => assert.fail('检查和展示更新日志不应开始更新'),
+  }, async ({ container, button }) => {
+    assert.match(container.textContent, /当前版本 0\.1\.0/);
+    assert.match(container.textContent, /新版本 0\.2\.0/);
+    assert(button('立即更新'));
+    const releaseNotes = container.querySelector('[aria-label="更新日志"]');
+    assert(releaseNotes);
+    assert.equal(releaseNotes.querySelector('h3').textContent, notes.title);
+    assert.equal(releaseNotes.querySelector(':scope > p').textContent, notes.summary);
+    assert.deepEqual([...releaseNotes.querySelectorAll('li strong')].map((item) => item.textContent), notes.items.map((item) => item.title));
+    assert.deepEqual([...releaseNotes.querySelectorAll('li p')].map((item) => item.textContent), notes.items.map((item) => item.description));
   });
 });
 

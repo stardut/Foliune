@@ -1,0 +1,12 @@
+.book-reorder-source { opacity: .42; }
+.book-reorder-moving { transition: transform 210ms cubic-bezier(.2,.8,.2,1); will-change: transform; }
+.book-reorder-source.book-reorder-placeholder { opacity: .2; }
+.book-reorder-placeholder { pointer-events: none; }
+.book-reorder-insertion { position: fixed; z-index: 2001; width: 2px; border-radius: 2px; background: #d3e4ef; box-shadow: 0 0 0 1px #0b111a66,0 0 12px #c4dfef66; pointer-events: none; }
+.book-reorder-insertion::before,.book-reorder-insertion::after { content: ''; position: absolute; width: 6px; height: 6px; left: -2px; border-radius: 50%; background: #d3e4ef; }
+.book-reorder-insertion::before { top: -2px; }
+.book-reorder-insertion::after { bottom: -2px; }
+.book-desk-drag-ghost > .book-desk-mini { width: 82px; height: 58px; flex: 0 0 auto; }
+[data-book-spread],[data-book-tray-photo] { touch-action: none; -webkit-user-select: none; user-select: none; }
+.book-desk-drag-ghost { max-width: min(330px,calc(100vw - 28px)); }
+@media (prefers-reduced-motion: reduce) { .book-reorder-moving { transition: none; } }

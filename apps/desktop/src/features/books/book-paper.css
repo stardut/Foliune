@@ -1,0 +1,121 @@
+.book-page > .book-photo { overflow: hidden; }
+/* Paper and typography are shared verbatim by the desktop and standalone HTML. */
+.book-page[data-template='gallery'], .book-page[data-template='editorial'], .book-page[data-template='cinema'], .book-page[data-template='hiyori'], .book-page[data-template='studio'], .book-page[data-template='diary'], .book-page[data-template='bleed'] {
+  --paper-ink: #20211f; --paper-muted: #777469; background: #f9f7f0; color: var(--paper-ink); font-family: 'Songti SC', 'Foliune Cover CJK', Baskerville, Georgia, serif; isolation: isolate;
+}
+.book-page[data-template] > h2, .book-page[data-template] > .book-caption { text-shadow: none; color: var(--paper-ink); overflow-wrap: anywhere; z-index: 3; }
+.book-page[data-template] > h2 { font-weight: 400; }
+.book-page[data-template] > .book-photo { z-index: 1; }
+.book-page[data-template] > .book-page-number { bottom: 4%; right: 7%; font: 400 2.3cqw/1 Baskerville, Georgia, serif; color: var(--paper-muted); z-index: 4; }
+.book-page[data-template][data-side='left'] > .book-page-number { left: 7%; right: auto; }
+.book-page[data-template][data-role] > h2 { font-size: var(--book-title-size, 7cqw); line-height: 1.5; left: 10%; right: 10%; top: 8%; letter-spacing: .14em; text-align: center; }
+.book-page[data-template][data-role='back'] > h2 { top: 60%; font-size: var(--book-title-size, 5cqw); letter-spacing: .1em; }
+.book-page[data-template]:not([data-role]) > h2 { top: 4%; left: 7%; right: 7%; font-size: var(--book-body-title-size, 2.8cqw); line-height: 1.5; letter-spacing: .08em; }
+.book-page[data-template] > .book-caption { left: 7%; right: 7%; bottom: 7%; font-size: 2.5cqw; line-height: 1.65; white-space: pre-wrap; }
+.book-page-index { position: absolute; z-index: 2; pointer-events: none; font-variant-numeric: lining-nums tabular-nums; color: var(--paper-ink); }
+.book-page[data-motif='panorama'] > .book-photo, .book-page[data-motif='continuation'] > .book-photo { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.book-page[data-motif='panorama'] > .book-photo img, .book-page[data-motif='continuation'] > .book-photo img { width: 200%; max-width: none; flex-shrink: 0; height: 100%; object-fit: cover !important; }
+.book-page[data-motif='panorama'] > .book-photo { justify-content: flex-start; }
+.book-page[data-motif='continuation'] > .book-photo { justify-content: flex-start; }
+.book-page[data-motif='continuation'] > .book-photo img { transform: translateX(-50%); }
+
+/* A · quiet gallery: centered title, real margins, small outer folios. */
+.book-page[data-template='gallery'][data-role='cover'] > h2 { top: 6%; font-size: calc(var(--book-title-size, 7cqw) * .85); letter-spacing: .22em; }
+.book-page[data-template='gallery'][data-role='cover'] > .book-caption { bottom: 10%; text-align: center; font-style: italic; font-size: 3.4cqw; }
+.book-page[data-template='gallery']:not([data-role]) > h2 { top: auto; bottom: 4%; left: 28%; right: 8%; text-align: right; font-family: Baskerville, 'Songti SC', serif; font-style: italic; font-size: 2.2cqw; letter-spacing: .03em; }
+.book-page[data-template='gallery']:not([data-role]) > .book-caption { bottom: 9%; font-size: 2.5cqw; }
+.book-page[data-template='gallery'][data-role='back'] > h2 { top: 58%; font-style: italic; }
+
+/* B · editorial: red opening leaf, Didot indexes and image-led facing pages. */
+.book-page[data-template='editorial'] { --paper-ink: #d9341a; --paper-muted: #282824; background: #f7f6f1; }
+.book-page[data-template='editorial'][data-role='cover'], .book-page[data-template='editorial'][data-role='back'], .book-page[data-template='editorial'][data-motif='index'] { --paper-ink: #fff9eb; --paper-muted: #fff9eb; background: #d9341a; }
+.book-page[data-template='editorial'][data-role='cover'] > h2 { top: 1%; left: 4%; right: 4%; text-align: left; font-family: Didot, 'Bodoni 72', 'Songti SC', serif; font-size: var(--book-display-size, 30cqw); line-height: 1.02; letter-spacing: -.045em; }
+.book-page[data-template='editorial'] > .book-page-index { left: 5%; top: 5%; font: 400 31cqw/.95 Didot, 'Bodoni 72', serif; letter-spacing: -.055em; }
+.book-page[data-template='editorial'][data-side='right'] > .book-page-index { left: 6%; }
+.book-page[data-template='editorial'][data-motif='index'] > h2 { top: auto; bottom: 4%; left: 6%; right: 6%; font-size: calc(var(--book-body-title-size, 2.8cqw) * 1.65); line-height: 1.25; letter-spacing: .01em; }
+.book-page[data-template='editorial'][data-motif='number'] > h2 { top: 4%; left: 30%; right: 6%; text-align: right; font: 650 var(--book-body-title-size, 2.5cqw)/1.3 -apple-system, sans-serif; letter-spacing: 0; color: #20211f; }
+.book-page[data-template='editorial'][data-side='right'][data-motif='number'] > h2 { top: auto; bottom: 4%; left: 6%; right: 6%; text-align: left; }
+.book-page[data-template='editorial'] > .book-page-number { font: 500 1.9cqw/1 -apple-system, sans-serif; }
+.book-page[data-template='editorial'] > .book-caption { font: 400 2.6cqw/1.5 -apple-system, sans-serif; }
+
+/* C · cinema: gold type on charcoal, vertical spine and horizontal image band. */
+.book-page[data-template='cinema'] { --paper-ink: #e5c291; --paper-muted: #c2a578; background: #10191b; }
+.book-page[data-template='cinema'][data-role='cover'] > h2 { left: 77%; right: 5%; top: 8%; writing-mode: vertical-rl; text-orientation: mixed; max-height: 71%; font-size: calc(var(--book-title-size, 7cqw) * .83); letter-spacing: .22em; line-height: 1.6; text-align: left; }
+.book-page[data-template='cinema'][data-role='cover'] > .book-caption { left: 71%; right: 4%; bottom: 12%; font-style: italic; font-size: 3cqw; text-align: center; }
+.book-page[data-template='cinema']:not([data-role]) > h2 { top: auto; bottom: 4%; left: 20%; right: 5%; font-size: 2.5cqw; font-style: italic; letter-spacing: .02em; text-align: right; }
+.book-page[data-template='cinema'][data-motif='band'] > .book-caption { bottom: 3.5%; font-size: 2.1cqw; }
+.book-page[data-template='cinema'] > .book-page-number { bottom: 4%; left: 4.5%; right: auto; font-size: 2.5cqw; }
+.book-page[data-template='cinema'][data-role='back'] > h2 { font-style: italic; }
+
+/* D · hiyori: a pale-blue wrap, vertical title and measured pauses. */
+.book-page[data-template='hiyori'] { --paper-ink: #35576a; --paper-muted: #567282; background: #fefdf9; }
+.book-page[data-template='hiyori'][data-role='cover'] { --paper-ink: #fffef8; }
+.book-page[data-template='hiyori'][data-role='cover']::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; top: 78.9%; height: 16.5%; background: #d9eaf0; pointer-events: none; }
+.book-page[data-template='hiyori'][data-role='cover'] > h2 { top: 5%; left: 6%; right: auto; max-height: 68%; writing-mode: vertical-rl; text-orientation: mixed; text-align: left; font-size: calc(var(--book-title-size, 7cqw) * .85); letter-spacing: .35em; line-height: 1.8; }
+.book-page[data-template='hiyori'][data-role='cover'] > .book-caption { z-index: 3; color: #35576a; top: 82%; bottom: auto; left: 6.5%; right: 6.5%; font-size: 3.8cqw; line-height: 1.5; }
+.book-page[data-template='hiyori'][data-motif='pause']:not([data-spread='01']) { background: #d9eaf0; }
+.book-page[data-template='hiyori'][data-motif='pause'] > h2 { left: 44%; right: auto; top: 25%; max-height: 53%; text-align: left; writing-mode: vertical-rl; text-orientation: mixed; font-size: calc(var(--book-body-title-size, 2.8cqw) * 1.45); letter-spacing: .3em; line-height: 1.8; }
+.book-page[data-template='hiyori'][data-motif='pause'] > .book-caption { left: 23%; right: 23%; bottom: 20%; text-align: center; font-size: 2.9cqw; }
+.book-page[data-template='hiyori']:not([data-role]):not([data-motif='pause']) > h2 { top: auto; bottom: 11%; text-align: center; font-size: 2.6cqw; letter-spacing: .18em; }
+.book-page[data-template='hiyori'][data-role='back'] > h2 { top: 41%; font-size: calc(var(--book-title-size, 6cqw) * .7); }
+.book-page[data-template='hiyori'] > .book-page-number { bottom: 4.5%; font-size: 2.6cqw; }
+
+/* E · studio: fluorescent index leaves and cobalt typographic structure. */
+.book-page[data-template='studio'] { --paper-ink: #1825a2; --paper-muted: #1825a2; background: #e1e1db; font-family: 'Arial Black', -apple-system, sans-serif; }
+.book-page[data-template='studio'][data-role='cover'] > h2 { top: 2%; left: 3.7%; right: 3%; max-height: 38%; font-size: min(29cqw, calc(var(--book-display-size, 20cqw) * 1.5)); line-height: .9; text-wrap: balance; letter-spacing: -.055em; font-weight: 900; text-align: left; }
+.book-page[data-template='studio'][data-role='cover']::before { content: ''; position: absolute; z-index: 0; top: 42.6%; left: 0; width: 31.3%; height: 48.3%; background: #e0f75b; }
+.book-page[data-template='studio'][data-motif='index'] { background: #e0f75b; }
+.book-page[data-template='studio'] > .book-page-index { left: 3%; top: 3%; font: 750 calc(42cqw * var(--book-index-scale, 1))/1 Arial, sans-serif; letter-spacing: -.065em; white-space: nowrap; }
+.book-page[data-template='studio'][data-motif='number'] > .book-page-index { top: auto; bottom: 4.5%; line-height: 1.15; font-family: 'Arial Black', sans-serif; font-size: calc(34cqw * var(--book-index-scale, 1)); letter-spacing: -.055em; }
+.book-page[data-template='studio'][data-motif='pause'], .book-page[data-template='studio'][data-role='back'] { --paper-ink: #e0f75b; --paper-muted: #e0f75b; background: #1825a2; }
+.book-page[data-template='studio'][data-motif='pause'] > .book-page-index { top: 4%; font-size: calc(47cqw * var(--book-index-scale, 1)); }
+.book-page[data-template='studio']:not([data-role]) > h2 { top: 2%; left: 4.3%; right: 4.3%; padding-bottom: 1.8%; border-bottom: .16cqw solid currentColor; font: 700 var(--book-body-title-size, 2.4cqw)/1.3 Arial, sans-serif; letter-spacing: -.015em; }
+.book-page[data-template='studio'][data-motif='index'] > h2, .book-page[data-template='studio'][data-motif='pause'] > h2 { top: auto; bottom: 4.5%; left: 5%; right: 5%; border: 0; padding: 0; font-size: calc(var(--book-body-title-size, 2.8cqw) * 1.8); }
+.book-page[data-template='studio'][data-role='back'] > h2 { top: 67%; left: 5%; right: 5%; font-size: min(17cqw, var(--book-display-size)); font-weight: 800; line-height: 1.1; letter-spacing: -.05em; text-align: left; }
+.book-page[data-template='studio'] > .book-page-number { font: 600 2cqw/1 Arial, sans-serif; }
+.book-page[data-template='studio'] > .book-caption { font: 500 2.5cqw/1.5 Arial, sans-serif; }
+
+/* F · diary: actual paper prints, irregular placement and stitched binding. */
+.book-page[data-template='diary'] { --paper-ink: #293e5a; --paper-muted: #293e5a; background: #f6efd9; font-family: 'Foliune Cover CJK', 'Kaiti SC', 'Bradley Hand', cursive; }
+.book-page[data-template='diary'] > .book-photo { overflow: visible; box-sizing: border-box; border: 1.6cqw solid #fffef8; border-bottom-width: 3.2cqw; box-shadow: .5cqw .6cqw 0 #553b2424; transform: rotate(-2deg); }
+.book-page[data-template='diary'][data-side='right'] > .book-photo { transform: rotate(2deg); }
+.book-page[data-template='diary'] > .book-photo:nth-of-type(even) { transform: rotate(2deg); }
+.book-page[data-template='diary']::after { content: ''; position: absolute; z-index: 2; top: 3%; bottom: 3%; width: .3cqw; background: repeating-linear-gradient(to bottom, #8e694f80 0 2.8cqw, transparent 2.8cqw 5.6cqw); pointer-events: none; }
+.book-page[data-template='diary'][data-side='left']::after { right: 0; }
+.book-page[data-template='diary'][data-side='right']::after { left: 0; }
+.book-page[data-template='diary'][data-role] { --paper-ink: #f6efd9; --paper-muted: #f6efd9; background: #993c27; }
+.book-page[data-template='diary'][data-role]::after { left: 5.3%; right: auto; width: .3cqw; background: repeating-linear-gradient(to bottom, #f2cfa0e8 0 1.7cqw, transparent 1.7cqw 4.8cqw); }
+.book-page[data-template='diary'][data-role='cover'] > h2 { top: 7%; left: 13%; right: 7%; font-size: calc(var(--book-title-size, 7cqw) * 1.25); line-height: 1.3; letter-spacing: .02em; text-align: left; }
+.book-page[data-template='diary'][data-role='cover'] > .book-photo { transform: rotate(3deg); }
+.book-page[data-template='diary']:not([data-role]) > h2 { top: auto; bottom: 12%; left: 14%; right: 10%; font-size: var(--book-body-title-size, 2.8cqw); letter-spacing: .03em; transform: rotate(-1deg); }
+.book-page[data-template='diary'][data-motif='pause'] > h2 { top: 38%; bottom: auto; left: 15%; right: 15%; line-height: 1.8; font-size: calc(var(--book-body-title-size, 2.8cqw) * 1.5); }
+.book-page[data-template='diary'] > .book-caption { bottom: 8%; left: 14%; right: 10%; font-size: 3.7cqw; transform: rotate(-1deg); }
+.book-page[data-template='diary'][data-role='back'] > h2 { top: 42%; font-style: italic; }
+.book-page[data-template='diary'] > .book-page-number { font-family: 'Bradley Hand', 'Kaiti SC', cursive; font-size: 3.1cqw; }
+
+/* G · bleed: the image is the page; type stays unobtrusive and unboxed. */
+.book-page[data-template='bleed'] { --paper-ink: #fffef8; --paper-muted: #fffef8; background: #10191b; }
+.book-page[data-template='bleed'][data-role='cover'] > h2 { top: 6.5%; left: 7%; right: 7%; text-align: right; font-size: calc(var(--book-title-size, 7cqw) * .83); letter-spacing: .08em; }
+.book-page[data-template='bleed'] > h2, .book-page[data-template='bleed'] > .book-caption { text-shadow: 0 .15cqw .7cqw #0007; }
+.book-page[data-template='bleed']:not([data-role]) > h2 { top: 4%; right: 5%; left: 5%; font-size: var(--book-body-title-size, 2.6cqw); text-align: right; }
+.book-page[data-template='bleed'][data-role='back']::after { content: ''; position: absolute; z-index: 2; inset: 0; background: #09171c75; pointer-events: none; }
+.book-page[data-template='bleed'][data-role='back'] > h2 { top: auto; bottom: 9%; font-size: calc(var(--book-title-size, 6cqw) * .6); font-style: italic; }
+.book-page[data-template='bleed'] > .book-page-number { text-shadow: 0 .15cqw .6cqw #0008; bottom: 3%; right: 4%; font-size: 2.1cqw; }
+
+.book-page[data-template='editorial'][data-motif='index'] > .book-page-number, .book-page[data-template='editorial'][data-motif='number'] > .book-page-number, .book-page[data-template='studio'][data-motif='index'] > .book-page-number, .book-page[data-template='studio'][data-motif='number'] > .book-page-number, .book-page[data-template='studio'][data-motif='pause'] > .book-page-number { display: none; }
+
+.book-page[data-template='editorial'][data-role='cover']::after { content: ''; position: absolute; z-index: 2; inset: 0; background: linear-gradient(to bottom, #10202368, #10202310 35%, transparent 52%); pointer-events: none; }
+.book-page[data-template='editorial'][data-full='true'] > .book-page-number, .book-page[data-template='bleed'][data-full='true'] > .book-page-number { display: none; }
+
+.book-page[data-template='hiyori'][data-motif='pause']:not([data-spread='01']) > h2 { writing-mode: horizontal-tb; text-orientation: mixed; top: 46%; left: 15%; right: 15%; max-height: none; text-align: center; font-size: calc(var(--book-body-title-size, 2.8cqw) * 1.35); letter-spacing: .18em; }
+
+
+/* Text uses one layout for reading and editing. Only the active content receives input. */
+.book-page > [data-book-text] > span { display: block; white-space: pre-wrap; }
+.book-page > [data-book-text-editing] { pointer-events: auto; }
+.book-page > [data-book-text-editing] > span { outline: none; }
+.book-page > [data-book-text-editing] > span:empty { min-height: 1.5em; }
+.book-page > [data-book-text-editing] > span:focus { box-shadow: 0 1px #7d9ab67a; }
+.book-page > [data-book-text-editing] > span:empty::before { content: attr(data-placeholder); color: var(--paper-muted); opacity: .65; pointer-events: none; }
+
+.book-page > .book-text-box { position: absolute; z-index: 3; margin: 0; padding: 0; font-family: inherit; font-weight: 400; font-size: 3cqw; line-height: 1.65; letter-spacing: normal; color: var(--paper-ink, #2c2b29); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -286,8 +286,13 @@ fn merge_documents(conn: &Connection) -> Result<usize, String> {
          JOIN restore_archive.book_versions v ON v.id=b.current_version_id
          WHERE NOT EXISTS (SELECT 1 FROM main.books old WHERE old.id=b.id)
            AND EXISTS (
-             SELECT 1 FROM json_each(v.data,'$.chapters') c, json_each(c.value,'$.photoIds') i
-             JOIN main.photos p ON p.id=i.value AND p.hidden_after_album_delete=1
+             SELECT 1 FROM (
+               SELECT i.value AS photo_id FROM json_each(v.data,'$.pool') c, json_each(c.value,'$.photoIds') i
+               UNION ALL
+               SELECT i.value FROM json_each(v.data,'$.chapters') c, json_each(c.value,'$.photoIds') i
+               UNION ALL
+               SELECT json_extract(i.value,'$.photoId') FROM json_each(v.data,'$.pages') p, json_each(p.value,'$.items') i
+             ) refs JOIN main.photos p ON p.id=refs.photo_id AND p.hidden_after_album_delete=1
            )
          UNION ALL
          SELECT 'model',a.id FROM restore_archive.model_profiles a

@@ -280,6 +280,8 @@ fn ignore_exact_shown_additions_and_delete_suppress_after_reopen() {
             page_width: 1200,
             page_height: 900,
             chapters: vec![BookChapter {
+                x: None,
+                y: None,
                 id: "chapter".into(),
                 title: "首章".into(),
                 photo_ids: vec![id.clone()],

@@ -212,6 +212,8 @@ pub fn run() {
             app_updates::check_app_update,
             app_updates::install_app_update,
             context_menu::popup_context_menu,
+            #[cfg(target_os = "macos")]
+            photo_fullscreen::set_book_titlebar,
             cli_install::cli_install_status,
             cli_install::install_cli,
             locale::set_interface_locale,

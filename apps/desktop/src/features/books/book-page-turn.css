@@ -1,0 +1,48 @@
+.book-page-turn-root { position: relative; }
+/* One continuous sheet, with exactly one image on each side. Live pages stay usable. */
+.book-turn-layer { position: absolute; inset: 0; z-index: 12; pointer-events: none; transform-style: preserve-3d; perspective-origin: 50% 50%; overflow: visible; }
+.book-turn-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
+.book-turn-layer .book-turn-face[data-binding], .book-turn-layer .book-turn-stationary[data-binding] { position: absolute; inset: 0; clip-path: inset(0); overflow: visible; contain: layout style; background-color: transparent; isolation: auto; filter: none; }
+.book-turn-layer .book-turn-face[data-binding] { backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: none; }
+.book-turn-layer .book-turn-face.book-turn-back[data-binding] { transform-origin: 0 50%; transform: translateX(var(--turn-width)) rotateY(180deg); }
+.book-turn-layer .book-turn-face[data-binding]::before, .book-turn-layer .book-turn-stationary[data-binding]::before, .book-turn-layer .book-turn-stationary[data-binding]::after { display: none; }
+.book-turn-face > .book-page, .book-turn-stationary > .book-page { position: absolute; inset: 0; max-width: none; margin: 0; box-shadow: none; }
+/* Retain the exact grain, gutter and edge finish of the real source / destination. */
+.book-turn-layer :is(.book-turn-face,.book-turn-stationary,.book-turn-cover-core).book-material[data-binding] > .book-page > .book-surface::before { background: var(--turn-grain-background); opacity: var(--turn-grain-opacity); transform: var(--turn-grain-transform); box-shadow: var(--turn-grain-shadow); }
+.book-turn-layer :is(.book-turn-face,.book-turn-stationary,.book-turn-cover-core).book-material[data-binding] > .book-page > .book-surface::after { background: var(--turn-stock-background); opacity: var(--turn-stock-opacity); transform: var(--turn-stock-transform); box-shadow: var(--turn-stock-shadow); }
+/* The broad crest moves across the entire paper, then dissolves before landing. */
+.book-turn-layer .book-turn-face[data-binding]::after { content: ''; display: block; position: absolute; inset: 0; border-radius: inherit; z-index: 20; pointer-events: none; box-shadow: none; background: linear-gradient(90deg, rgb(0 0 0 / var(--turn-shade)), transparent 12%, rgb(255 255 255 / var(--turn-light)) var(--turn-crest), transparent 86%, rgb(0 0 0 / var(--turn-shade))); }
+.book-turn-stationary { height: 100%; }
+.book-turn-cast-shadow { position: absolute; top: 1%; height: 98%; background: radial-gradient(ellipse at center, #0009, #0004 43%, transparent 72%); transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .book-turn-layer { display: none; } }
+
+/* Cover opening has its own visible book; the real paper retains its geometry underneath. */
+.book-page-turn-root[data-book-cover-turn='true'] { filter: none !important; box-shadow: none; outline-color: transparent !important; }
+.book-page-turn-root[data-book-cover-turn='true'] > .book-page,
+.book-page-turn-root[data-book-cover-turn='true']::before,
+.book-page-turn-root[data-book-cover-turn='true']::after { visibility: hidden; }
+.book-turn-layer .book-turn-cover-core[data-binding] { position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: auto; filter: none; }
+.book-turn-cover-core > .book-page { position: relative; max-width: none; margin: 0; box-shadow: none; }
+.book-turn-cover-sheet { transform-origin: 0 0; }
+.book-turn-cover-sheet::before { content: ''; position: absolute; inset: 0; outline: .7px solid #26221d80; border-radius: 3px; opacity: var(--cover-edge-opacity); pointer-events: none; }
+.book-turn-layer .book-turn-cover-ground[data-binding] { position: absolute; border-radius: 3px; pointer-events: none; isolation: isolate; filter: none; }
+.book-turn-layer .book-turn-cover-ground[data-book-shell-ready]::before { inset: var(--cover-board-inset); }
+.book-turn-layer .book-turn-cover-ground[data-book-shell-ready]::after { inset: var(--cover-edge-inset); }
+.book-turn-layer .book-turn-cover-core[data-binding]::before,
+.book-turn-layer .book-turn-cover-core[data-binding]::after { display: none; }
+.book-turn-cover .book-turn-cast-shadow { transform-origin: 0 50%; background: linear-gradient(90deg, #0006, #0002 48%, transparent 85%); }
+.book-turn-cover-back .book-turn-cast-shadow { transform-origin: 100% 50%; background: linear-gradient(270deg, #0006, #0002 48%, transparent 85%); }
+@media (prefers-reduced-motion: reduce) {
+  .book-page-turn-root[data-book-cover-turn='true'] > .book-page,
+  .book-page-turn-root[data-book-cover-turn='true']::before,
+  .book-page-turn-root[data-book-cover-turn='true']::after { visibility: visible; }
+}
+
+/* Inner sheets flex as one surface. The ink and the silhouette share the same spine. */
+.book-turn-flex-face, .book-turn-flex-face > .book-page { will-change: transform, clip-path; }
+.book-turn-layer .book-turn-flex-face[data-binding]::after { background: linear-gradient(90deg, transparent, transparent calc(var(--turn-crest) - 40%), rgb(0 0 0 / calc(var(--turn-shade) * .26)) calc(var(--turn-crest) - 20%), rgb(255 255 255 / calc(var(--turn-light) * .45)) calc(var(--turn-crest) - 7%), rgb(255 255 255 / calc(var(--turn-light) * .35)) calc(var(--turn-crest) + 11%), rgb(0 0 0 / calc(var(--turn-shade) * .2)) calc(var(--turn-crest) + 30%), transparent calc(var(--turn-crest) + 48%)); }
+.book-turn-layer .book-turn-flex-face.book-turn-back[data-binding]::after { transform: scaleX(-1); }
+.book-turn-paper-rim { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; transform: translateZ(1px); }
+
+
+.book-turn-paper-shadow { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }

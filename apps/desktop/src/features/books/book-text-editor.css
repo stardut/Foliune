@@ -1,0 +1,36 @@
+.book-page > [data-book-text-selectable] { pointer-events: auto; cursor: text; }
+.book-page > [data-book-text-selectable]:empty { min-height: 1.5em; }
+.book-page > [data-book-text-selectable].book-text-box { min-height: 1.5em; }
+.book-page > [data-book-text-selectable]:not([data-book-text-editing]):is(:hover, :focus-visible) { outline: 1px solid #7e8d9d65; outline-offset: 3px; }
+.book-page > [data-book-text-editing] { z-index: 9; outline: 1px solid #85888c; outline-offset: 3px; }
+.book-page > [data-book-text-editing] > span { min-height: 1.5em; }
+.book-text-move-handle, .book-text-resize-handle { position: absolute; z-index: 10; display: grid; place-items: center; width: 22px; height: 22px; min-height: 22px; padding: 0; border: 1px solid #a6bdd580; border-radius: 9px; background: #475368; color: white; touch-action: none; box-shadow: 0 2px 6px #0003; }
+.book-text-move-handle { cursor: move; }
+.book-text-move-handle:active { cursor: grabbing; }
+.book-text-resize-handle { right: -24px; bottom: 0; cursor: ew-resize; }
+.spread-stage-text-panel > .spread-stage-panel-scroll { display: flex; flex-direction: column; gap: 16px; }
+.spread-stage-text-panel > .spread-stage-panel-scroll > * { flex-shrink: 0; }
+.spread-stage-text-panel header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; padding-left: 2px; }
+.book-editor .spread-stage-text-panel h3 { margin: 0; font-size: 15px; font-weight: 550; letter-spacing: .06em; color: var(--tx); }
+.spread-stage-text-panel :where(header, .book-text-align-tools, .book-text-panel-actions) button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; color: #e7eaf0; background: transparent; font-size: 11px; }
+.spread-stage-text-panel header button { padding: 4px 8px; border-radius: 16px; color: #f4f6fa; background: #e0ecff13; box-shadow: inset 0 1px #ffffff1c, inset 0 -1px #ffffff0d; }
+.spread-stage-text-panel label { gap: 8px; color: var(--sub); font-size: 11.5px; }
+.spread-stage-text-panel .dropdown-select { justify-content: space-between; min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 16px; color: var(--tx); background: #0c111c35; box-shadow: inset 0 1px 2px #0002, 0 1px #ffffff1f; font-size: 12px; }
+.spread-stage-text-panel .dropdown-select:hover:not(:disabled) { border-color: #ffffff25; }
+.spread-stage-text-panel .dropdown-select:is(:focus, [aria-expanded='true']):not(:disabled) { border-color: var(--focus-border); }
+.book-text-align-tools { display: flex; gap: 4px; padding: 3px; border-radius: 19px; background: #0c111c35; box-shadow: inset 0 1px 2px #0002, 0 1px #ffffff1f; }
+.book-text-align-tools button { flex: 1; border: 0; border-radius: 16px; }
+.book-text-color-field { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.book-text-color-field input[type='color'] { width: 32px; min-height: 27px; height: 27px; padding: 2px; border-radius: 6px; }
+.book-text-panel-actions { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; margin-top: auto; padding-top: 9px; border-top: 1px solid var(--hair); }
+.book-text-panel-actions button { justify-content: flex-start; padding: 6px 2px; }
+
+.book-text-measurements { position: fixed; left: -20000px; top: 0; visibility: hidden; pointer-events: none; contain: layout style paint; }
+.book-text-alignment { position: fixed; inset: 0; z-index: 130; pointer-events: none; color: #b9e1ee; }
+.book-text-alignment-reference { position: absolute; box-sizing: border-box; outline: 1px solid #8bc6dd; outline-offset: 3px; background: #a2dcef0b; }
+.book-text-alignment-reference.is-projected { outline-style: dashed; outline-color: #a5cbdab0; background: transparent; }
+.book-text-alignment-line { position: absolute; background: #9bd9ee; box-shadow: 0 0 2px #10232c70; }
+.book-text-alignment-line.is-vertical { width: 1px; }
+.book-text-alignment-line.is-horizontal { height: 1px; }
+.book-text-alignment-label { position: absolute; display: flex; align-items: center; gap: 7px; max-width: 230px; min-height: 21px; padding: 3px 7px; border: 1px solid #b5d7e326; border-radius: 5px; background: #1a2831ed; box-shadow: 0 2px 5px #0003; color: #d7edf4; font: 500 10px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-text-alignment-label small { color: #a4bdc9; font-size: 9px; font-weight: 400; }

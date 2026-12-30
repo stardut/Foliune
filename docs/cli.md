@@ -74,5 +74,5 @@ printf '%s\n' '{"equipment":"35mm、85mm"}' |
 
 - **照片**支持 `title`、`tags`、`annotation`、`source`、`location`、`project`、`capturedAt`。清空拍摄时间可传 `{"capturedAt":null}`。
 - **相簿**新建用 `{"library":"collection","name":"窗边","capacity":50}`，还可提交 `description`。封面通过 `update` 提交 `{"cover":{"photoId":"…","offsetX":0.5,"offsetY":0.5,"zoom":1.0}}`。当新容量小于当前有效照片数时，更新可同时提供 `discardPhotoIds`，明确哪些成员要废弃。两项变更一起提交，照片原件保留。
-- **画册**新建使用 `title`、`template`、`pageWidth`、`pageHeight` 和有序 `chapters`。每章包含 `id`、`title`、`photoIds`，模板支持 `white`、`full`、`pair`。`book show` 返回画册摘要与当前版本。更新时提交 `title` 或 `version`，后者可包含 `label`、`template`、`pageWidth`、`pageHeight`、`chapters`、`pages`。更新版面会保存新的内容版本。
+- **画册**新建使用 `title`、`template`、`pageWidth`、`pageHeight` 和有序 `chapters`。每章包含 `id`、`title`、`photoIds`。`draft` 只把这些章节放入照片池，允许空数组。`white`、`full`、`pair` 同时生成初始版面。`book show` 返回画册摘要与当前版本。更新时提交 `title` 或 `version`。版本中的 `pool` 是独立照片池，`chapters`、`pages` 是版面。单独修改 `pool` 不会触发排版。每页可带 `textBoxes` 数组。每个文本框提供页内唯一的 `id`、纯文本 `text`、按页宽高计算的百分比坐标 `x` 和 `y`、占页宽百分比 `width`，以及含 `font`、`size`、`align`、`color` 的 `style`。字号以页宽的百分之一为单位。位置和宽度只写在框上。
 - **模特档案**新建至少提供 `name`，编辑字段与 `model show` 中的档案内容对应，包括城市、联系方式、风格标签、有序 `photoIds` 和 `coverPhotoId`。搜索结果仅显示摘要。读取完整档案时请按用户指定的范围处理个人资料。

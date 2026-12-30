@@ -32,6 +32,8 @@ pub(crate) fn input(ids: Vec<String>) -> CreateBookInput {
         page_width: 1200,
         page_height: 900,
         chapters: vec![BookChapter {
+            x: None,
+            y: None,
             id: "chapter-1".into(),
             title: "第一章".into(),
             photo_ids: ids,
@@ -372,6 +374,8 @@ fn html_contains_original_images_utf8_and_escaped_text() {
     assert!(html.contains("<meta charset=\"utf-8\">"));
     assert!(html.contains("1 page"));
     assert!(html.contains("Toggle Single Page / Spread"));
+    assert!(!html.contains("<span class=\"book-surface\""));
+    assert!(!html.contains("data-material=\"paper\""));
     assert!(html.contains("aria-label=\"Page 1\""));
     assert!(html.contains("data:image/png;base64,"));
     assert!(html.contains(&STANDARD.encode(original)));
@@ -467,6 +471,15 @@ fn adding_selected_photos_creates_new_version_and_keeps_previous_manual_layout()
     .unwrap();
     assert_eq!(appended.book.version_count, 3);
     assert_eq!(appended.book.photo_count, 2);
+    assert_eq!(
+        appended.versions[0].input.pages.len(),
+        saved.versions[0].input.pages.len()
+    );
+    assert_eq!(
+        serde_json::to_value(&appended.versions[0].input.chapters).unwrap(),
+        serde_json::to_value(&saved.versions[0].input.chapters).unwrap()
+    );
+    assert_eq!(appended.versions[0].input.pool.len(), 2);
     assert_ne!(appended.book.current_version_id, old_id);
     assert_eq!(appended.versions[0].input.pages[0].caption, "原有手工文字");
     let after = stored_rows(&conn, &saved.book.id);
@@ -539,4 +552,379 @@ fn editor_saves_are_immutable_and_stale_save_and_export_are_rejected() {
     .is_err());
     assert!(out.is_empty());
     assert_eq!(stored_rows(&conn, &saved.book.id), after);
+}
+
+#[test]
+fn draft_pool_and_layout_are_independent_and_cover_keeps_its_own_reference() {
+    use crate::books::{BookPage, BookPageRole};
+    let (root, store) = store();
+    let a = photo(&root, &store, "pool.jpg", "collection");
+    let b = photo(&root, &store, "cover.jpg", "work");
+    let mut conn = store.connection.lock().unwrap();
+    let mut create = input(Vec::new());
+    create.template = "draft".into();
+    let empty = books::create(&mut conn, create).unwrap();
+    let draft = &empty.versions[0].input;
+    assert!(draft.pages.is_empty());
+    assert!(draft.chapters.is_empty());
+    assert!(draft.pool[0].photo_ids.is_empty());
+    let added = books::append_photos(&mut conn, &empty.book.id, vec![a.clone()]).unwrap();
+    assert!(added.versions[0].input.pages.is_empty());
+    assert!(added.versions[0].input.chapters.is_empty());
+    assert_eq!(added.book.cover_photo_id.as_deref(), Some(a.as_str()));
+
+    let mut layout =
+        crate::book_layout::generate(input(vec![a.clone()]).chapters, "white", 1200, 900).unwrap();
+    layout.template = "gallery".into();
+    layout.pages[0].motif = Some(books::BookPageMotif::Index);
+    layout.pool.clear();
+    let mut cover_item = layout.pages[0].items[0].clone();
+    cover_item.photo_id = b.clone();
+    layout.pages.insert(
+        0,
+        BookPage {
+            role: Some(BookPageRole::Cover),
+            motif: Some(books::BookPageMotif::Band),
+            id: "cover".into(),
+            chapter_id: String::new(),
+            title: "封面".repeat(32),
+            caption: String::new(),
+            caption_style: None,
+            title_style: None,
+            text_boxes: Vec::new(),
+            items: vec![cover_item],
+        },
+    );
+    layout.pages.push(BookPage {
+        role: Some(BookPageRole::Back),
+        motif: Some(books::BookPageMotif::Pause),
+        id: "back".into(),
+        chapter_id: String::new(),
+        title: String::new(),
+        caption: String::new(),
+        caption_style: None,
+        title_style: None,
+        text_boxes: Vec::new(),
+        items: Vec::new(),
+    });
+    let saved = books::save_version(
+        &mut conn,
+        &added.book.id,
+        &added.book.current_version_id,
+        layout,
+    )
+    .unwrap();
+    assert_eq!(saved.book.photo_count, 2);
+    assert_eq!(saved.book.cover_photo_id.as_deref(), Some(b.as_str()));
+    let mut candidates = [a.clone(), b.clone()].into_iter().collect();
+    books::exclude_currently_referenced_photos(&conn, &mut candidates).unwrap();
+    assert!(candidates.is_empty());
+    crate::books::validate_archive(&conn).unwrap();
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::Chinese,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    assert!(html.contains("data-template=\"gallery\""));
+    assert!(html.contains(
+        "--book-title-size:9cqw;--book-display-size:39cqw;--book-body-title-size:2.8cqw"
+    ));
+    assert!(html.contains(
+        "--book-title-size:3.5cqw;--book-display-size:4cqw;--book-body-title-size:1.875cqw"
+    ));
+    assert!(html.contains("aria-label=\"第 1 页\""));
+    assert!(!html.contains(".book-design-controls"));
+    assert!(!html.contains(".modal:has"));
+    assert!(html.contains(".book-export-volume{position:relative;display:flex"));
+    assert!(html.contains(".spread .book-export-volume:not([data-view=spread]){width:50%}"));
+    assert!(html.contains("<main data-binding=\"gallery\">"));
+    assert_eq!(
+        html.matches("<span class=\"book-surface\" aria-hidden=\"true\"></span>")
+            .count(),
+        3
+    );
+    assert!(html.contains("data-material=\"paper\" aria-pressed=\"true\""));
+    assert!(html.contains("data-material=\"flat\" aria-pressed=\"false\""));
+    assert!(html.contains(".book-export-volume{display:contents!important}"));
+    assert!(html.contains("filter: none !important"));
+    assert!(!html.contains("@import"));
+    assert!(!html.contains("<link"));
+    assert!(html.contains("data-role=\"cover\""));
+    assert!(html.contains("data-role=\"back\" data-motif=\"pause\" data-empty=\"true\""));
+    assert!(html.contains("data-motif=\"band\""));
+    assert!(html.contains("<span class=\"book-page-index\" aria-hidden=\"true\">01</span>"));
+    assert_eq!(html.matches("<span class=\"book-page-number\">").count(), 1);
+    assert!(html.contains("<span class=\"book-page-number\">01</span>"));
+    assert!(!html.contains("<h2></h2>"));
+    drop(conn);
+    let archive = root.path().join("independent-pool.zip");
+    crate::backup::create(&store, &archive).unwrap();
+    let target = Store::open(root.path().join("restored")).unwrap();
+    crate::backup::restore(&target, &archive).unwrap();
+    let restored = books::get(&target.connection.lock().unwrap(), &saved.book.id).unwrap();
+    assert_eq!(restored.book.cover_photo_id.as_deref(), Some(b.as_str()));
+    assert!(restored.versions[0].input.pool.is_empty());
+}
+
+#[test]
+fn pool_positions_and_duplicate_references_are_validated_without_writing_versions() {
+    let (root, store) = store();
+    let a = photo(&root, &store, "a.jpg", "work");
+    let mut conn = store.connection.lock().unwrap();
+    let created = books::create(&mut conn, input(vec![a.clone()])).unwrap();
+    let mut draft = created.versions[0].input.clone();
+    draft.pool[0].x = Some(-1.0);
+    assert!(books::save_version(
+        &mut conn,
+        &created.book.id,
+        &created.book.current_version_id,
+        draft
+    )
+    .is_err());
+    let mut draft = created.versions[0].input.clone();
+    draft.pool[0].photo_ids.push(a);
+    assert!(books::save_version(
+        &mut conn,
+        &created.book.id,
+        &created.book.current_version_id,
+        draft
+    )
+    .is_err());
+    assert_eq!(
+        books::get(&conn, &created.book.id)
+            .unwrap()
+            .book
+            .version_count,
+        1
+    );
+}
+
+#[test]
+fn page_motif_is_optional_and_only_accepts_supported_values() {
+    let page = serde_json::json!({
+        "id": "page", "chapterId": "chapter", "title": "", "caption": "", "items": []
+    });
+    let decoded: books::BookPage = serde_json::from_value(page.clone()).unwrap();
+    assert!(decoded.motif.is_none());
+    assert!(serde_json::to_value(decoded)
+        .unwrap()
+        .get("motif")
+        .is_none());
+    for value in [
+        "index",
+        "number",
+        "pause",
+        "band",
+        "panorama",
+        "continuation",
+    ] {
+        let mut input = page.clone();
+        input["motif"] = value.into();
+        let decoded: books::BookPage = serde_json::from_value(input).unwrap();
+        assert_eq!(serde_json::to_value(decoded).unwrap()["motif"], value);
+    }
+    let mut input = page;
+    input["motif"] = "unsupported".into();
+    assert!(serde_json::from_value::<books::BookPage>(input).is_err());
+}
+
+#[test]
+fn panorama_export_draws_two_halves_from_one_reference_and_ignores_unpaired_motifs() {
+    use books::{BookPage, BookPageMotif, BookPageRole};
+    let (root, store) = store();
+    let id = photo(&root, &store, "panorama.jpg", "work");
+    let mut conn = store.connection.lock().unwrap();
+    let created = books::create(&mut conn, input(vec![id.clone()])).unwrap();
+    let mut layout = created.versions[0].input.clone();
+    layout.template = "bleed".into();
+    layout.pages[0].motif = Some(BookPageMotif::Panorama);
+    layout.pages[0].items[0].fit = "cover".into();
+    let mut continuation = layout.pages[0].clone();
+    continuation.id = "continuation".into();
+    continuation.motif = Some(BookPageMotif::Continuation);
+    continuation.items.clear();
+    layout.pages.push(continuation);
+    layout.pages.insert(
+        0,
+        BookPage {
+            role: Some(BookPageRole::Cover),
+            motif: None,
+            id: "cover".into(),
+            chapter_id: String::new(),
+            title: String::new(),
+            caption: String::new(),
+            caption_style: None,
+            title_style: None,
+            text_boxes: Vec::new(),
+            items: Vec::new(),
+        },
+    );
+    let saved = books::save_version(
+        &mut conn,
+        &created.book.id,
+        &created.book.current_version_id,
+        layout,
+    )
+    .unwrap();
+    assert_eq!(saved.book.photo_count, 1);
+    assert_eq!(
+        saved.versions[0]
+            .input
+            .pages
+            .iter()
+            .map(|page| page.items.len())
+            .sum::<usize>(),
+        1
+    );
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::English,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    assert!(html.contains("data-motif=\"panorama\""));
+    assert!(html.contains("data-motif=\"continuation\""));
+    assert_eq!(html.matches("<img alt=").count(), 2);
+    let right = html
+        .split("id=\"page-3\"")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap();
+    assert!(right.contains("data-spread=\"01\""));
+    assert!(!right.contains("data-empty"));
+    assert!(right.contains("data-full=\"true\""));
+
+    let mut unpaired = saved.versions[0].input.clone();
+    unpaired.template = "studio".into();
+    unpaired.pages[1].motif = Some(BookPageMotif::Number);
+    let saved = books::save_version(
+        &mut conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        unpaired,
+    )
+    .unwrap();
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::English,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    assert_eq!(html.matches("<img alt=").count(), 1);
+    assert!(!html.contains("data-motif=\"continuation\""));
+    let right = html
+        .split("id=\"page-3\"")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap();
+    assert!(right.contains("data-empty=\"true\""));
+
+    assert!(html.contains("<span class=\"book-page-index\" aria-hidden=\"true\">(01)</span>"));
+    let mut mismatched = saved.versions[0].input.clone();
+    mismatched.pages[1].motif = Some(BookPageMotif::Panorama);
+    mismatched.pages[2].chapter_id = "other".into();
+    mismatched.chapters.push(BookChapter {
+        id: "other".into(),
+        title: String::new(),
+        photo_ids: Vec::new(),
+        x: None,
+        y: None,
+    });
+    let saved = books::save_version(
+        &mut conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        mismatched,
+    )
+    .unwrap();
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::English,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    assert_eq!(html.matches("<img alt=").count(), 1);
+    assert!(!html.contains("data-motif=\"panorama\""));
+    assert!(!html.contains("data-motif=\"continuation\""));
+
+    let mut cover_pair = saved.versions[0].input.clone();
+    cover_pair.pages[1].role = Some(BookPageRole::Cover);
+    cover_pair.pages[2].chapter_id = cover_pair.pages[1].chapter_id.clone();
+    cover_pair.chapters[0].photo_ids.clear();
+    let saved = books::save_version(
+        &mut conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        cover_pair,
+    )
+    .unwrap();
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::English,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    assert_eq!(html.matches("<img alt=").count(), 1);
+    assert!(!html.contains("data-motif=\"panorama\""));
+    assert!(!html.contains("data-motif=\"continuation\""));
+    assert!(html.contains("--book-index-scale:1"));
+
+    let mut long = saved.versions[0].input.clone();
+    while long.pages.len() < 201 {
+        let mut page = long.pages[2].clone();
+        page.id = format!("blank-{}", long.pages.len());
+        page.motif = Some(BookPageMotif::Number);
+        long.pages.push(page);
+    }
+    let saved = books::save_version(
+        &mut conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        long,
+    )
+    .unwrap();
+    let mut output = Vec::new();
+    book_export::document(
+        &conn,
+        &saved.book.id,
+        &saved.book.current_version_id,
+        crate::locale::Locale::English,
+        &mut output,
+    )
+    .unwrap();
+    let html = String::from_utf8(output).unwrap();
+    let last = html
+        .split("id=\"page-201\"")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap();
+    assert!(last.contains("data-spread=\"100\""));
+    assert!(last.contains("--book-index-scale:0.6666666666666666"));
 }

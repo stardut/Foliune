@@ -11,6 +11,10 @@ pub struct BookChapter {
     pub id: String,
     pub title: String,
     pub photo_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -23,19 +27,105 @@ pub struct BookItem {
     pub crop_x: f64,
     pub crop_y: f64,
     pub fit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
+}
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BookPageRole {
+    Cover,
+    Back,
+}
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BookPageMotif {
+    Index,
+    Number,
+    Pause,
+    Band,
+    Panorama,
+    Continuation,
+}
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BookTextFont {
+    Template,
+    Serif,
+    Sans,
+    Kai,
+    Mincho,
+    Rounded,
+    Mono,
+    Bodoni,
+    Heiti,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BookCaptionStyle {
+    pub font: BookTextFont,
+    pub size: f64,
+    pub align: String,
+    pub color: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BookTextBox {
+    pub id: String,
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub style: BookCaptionStyle,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BookPage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<BookPageRole>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motif: Option<BookPageMotif>,
     pub id: String,
     pub chapter_id: String,
     pub title: String,
     pub caption: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caption_style: Option<BookCaptionStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_style: Option<BookCaptionStyle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_boxes: Vec<BookTextBox>,
     pub items: Vec<BookItem>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BookBinding {
+    pub kind: String,
+    pub color: String,
+    pub material: String,
+    pub thread: String,
+    pub spine: String,
+    pub finish: String,
+    pub style: String,
+    pub paper_color: String,
+    pub paper: String,
+    pub grain: f64,
+    pub folio: String,
+    pub position: String,
+    pub format: String,
+    pub folio_color: String,
+    pub folio_size: f64,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VersionInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding: Option<BookBinding>,
     // Older snapshots can still contain this field.
     #[serde(rename = "reflowUndoId", default, skip_serializing)]
     pub(crate) _legacy_reflow_undo_id: Option<String>,
@@ -43,6 +133,7 @@ pub struct VersionInput {
     pub template: String,
     pub page_width: u32,
     pub page_height: u32,
+    pub pool: Vec<BookChapter>,
     pub chapters: Vec<BookChapter>,
     pub pages: Vec<BookPage>,
 }
@@ -67,6 +158,16 @@ pub struct BookVersion {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BookShelfCover {
+    pub page: BookPage,
+    pub page_width: u32,
+    pub page_height: u32,
+    pub template: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub binding: Option<BookBinding>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BookSummary {
     pub id: String,
     pub title: String,
@@ -76,6 +177,7 @@ pub struct BookSummary {
     pub version_count: usize,
     pub photo_count: usize,
     pub cover_photo_id: Option<String>,
+    pub shelf_cover: Option<BookShelfCover>,
 }
 #[derive(Serialize)]
 pub struct BookDetail {
@@ -91,8 +193,9 @@ pub fn init(conn: &Connection) -> Result<(), String> {
 
 fn version_photo_ids(version: &VersionInput) -> impl Iterator<Item = &String> {
     version
-        .chapters
+        .pool
         .iter()
+        .chain(&version.chapters)
         .flat_map(|chapter| &chapter.photo_ids)
         .chain(
             version
@@ -158,6 +261,7 @@ pub fn get(conn: &Connection, id: &str) -> Result<BookDetail, String> {
                         version_count: row.get(4)?,
                         photo_count: 0,
                         cover_photo_id: None,
+                        shelf_cover: None,
                     },
                     row.get::<_, Option<String>>(5)?,
                     row.get::<_, Option<String>>(6)?,
@@ -178,8 +282,9 @@ pub fn get(conn: &Connection, id: &str) -> Result<BookDetail, String> {
             "The photo book content is damaged: {e}"
         )
     })?;
-    book.photo_count = input.chapters.iter().map(|c| c.photo_ids.len()).sum();
+    book.photo_count = version_photo_ids(&input).collect::<HashSet<_>>().len();
     book.cover_photo_id = cover_photo_id(conn, &input)?;
+    book.shelf_cover = shelf_cover(&input);
     let version = BookVersion {
         id: book.current_version_id.clone(),
         book_id: id.into(),
@@ -219,6 +324,7 @@ pub fn list(conn: &Connection) -> Result<Vec<BookSummary>, String> {
                     version_count: row.get(5)?,
                     photo_count: 0,
                     cover_photo_id: None,
+                    shelf_cover: None,
                 },
                 row.get::<_, Option<String>>(6)?,
             ))
@@ -237,12 +343,9 @@ pub fn list(conn: &Connection) -> Result<Vec<BookSummary>, String> {
                 "The photo book content is damaged: {e}"
             )
         })?;
-        book.photo_count = current
-            .chapters
-            .iter()
-            .map(|chapter| chapter.photo_ids.len())
-            .sum();
+        book.photo_count = version_photo_ids(&current).collect::<HashSet<_>>().len();
         book.cover_photo_id = cover_photo_id(conn, &current)?;
+        book.shelf_cover = shelf_cover(&current);
         books.push(book);
     }
     Ok(books)
@@ -285,22 +388,48 @@ pub(crate) fn validate_archive(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+fn shelf_cover(input: &VersionInput) -> Option<BookShelfCover> {
+    input
+        .pages
+        .iter()
+        .find(|page| page.role == Some(BookPageRole::Cover))
+        .map(|page| BookShelfCover {
+            page: page.clone(),
+            page_width: input.page_width,
+            page_height: input.page_height,
+            template: input.template.clone(),
+            binding: input.binding.clone(),
+        })
+}
+
 fn cover_photo_id(conn: &Connection, current: &VersionInput) -> Result<Option<String>, String> {
     let mut statement = conn
         .prepare_cached("SELECT original_path,thumbnail_path FROM photos WHERE id=?1")
         .map_err(|e| e.to_string())?;
-    for item in current.pages.iter().flat_map(|page| &page.items) {
+    let cover = current
+        .pages
+        .iter()
+        .filter(|page| page.role == Some(BookPageRole::Cover));
+    let content = current
+        .pages
+        .iter()
+        .filter(|page| page.role != Some(BookPageRole::Cover));
+    let ids = cover
+        .chain(content)
+        .flat_map(|page| &page.items)
+        .map(|item| &item.photo_id)
+        .chain(current.pool.iter().flat_map(|chapter| &chapter.photo_ids));
+    for id in ids {
         let paths = statement
-            .query_row([&item.photo_id], |row| {
+            .query_row([id], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })
             .optional()
             .map_err(|e| e.to_string())?;
         if let Some((original, thumbnail)) = paths {
-            let (available, _) =
-                crate::work_directory::original_status(conn, &item.photo_id, &original)?;
+            let (available, _) = crate::work_directory::original_status(conn, id, &original)?;
             if available && std::path::Path::new(&thumbnail).is_file() {
-                return Ok(Some(item.photo_id.clone()));
+                return Ok(Some(id.clone()));
             }
         }
     }
@@ -397,7 +526,7 @@ pub fn append_photos(
     let [previous] = detail.versions;
     let mut input = previous.input;
     let used: std::collections::HashSet<String> = input
-        .chapters
+        .pool
         .iter()
         .flat_map(|c| c.photo_ids.iter().cloned())
         .collect();
@@ -415,17 +544,12 @@ pub fn append_photos(
     }
     let chapter = BookChapter {
         id: uuid::Uuid::new_v4().to_string(),
-        title: tr("新增选片", "Added Photos").into(),
+        title: String::new(),
         photo_ids: added,
+        x: None,
+        y: None,
     };
-    let layout = book_layout::generate(
-        vec![chapter.clone()],
-        &input.template,
-        input.page_width,
-        input.page_height,
-    )?;
-    input.chapters.push(chapter);
-    input.pages.extend(layout.pages);
+    input.pool.push(chapter);
     input.label = tr("追加选片", "Added Photos").into();
     save_version(conn, book_id, &detail.book.current_version_id, input)
 }
@@ -560,4 +684,70 @@ pub async fn books_append_photos(
         db::write(conn, |conn| append_photos(conn, &book_id, photo_ids))
     })
     .await
+}
+
+impl BookBinding {
+    pub fn for_template(template: &str) -> Self {
+        let kind = match template {
+            "gallery" | "cinema" => "linen",
+            "studio" => "sewn",
+            "hiyori" | "diary" => "soft",
+            _ => "paper",
+        };
+        Self {
+            kind: kind.into(),
+            color: match template {
+                "cinema" => "#10191b",
+                "bleed" => "#171e20",
+                "editorial" => "#c63822",
+                "studio" => "#465363",
+                "diary" => "#913e2d",
+                "hiyori" => "#d2e2e6",
+                _ => "#c5c2b9",
+            }
+            .into(),
+            material: match kind {
+                "linen" => "linen",
+                "sewn" => "natural",
+                "paper" => "satin",
+                _ => "matte",
+            }
+            .into(),
+            thread: "#913e2d".into(),
+            spine: String::new(),
+            finish: "ink".into(),
+            style: "original".into(),
+            paper_color: match template {
+                "cinema" => "#11191a",
+                "bleed" => "#151718",
+                "diary" => "#f6efd9",
+                _ => "#f9f7f0",
+            }
+            .into(),
+            paper: "natural".into(),
+            grain: 5.0,
+            folio: "preset".into(),
+            position: "outer".into(),
+            format: "double".into(),
+            folio_color: if matches!(template, "cinema" | "bleed") {
+                "#d8bd88"
+            } else {
+                "#777469"
+            }
+            .into(),
+            folio_size: 2.3,
+        }
+    }
+    pub fn ink(&self) -> Result<&'static str, String> {
+        let value = u32::from_str_radix(&self.color[1..], 16)
+            .map_err(|_| "Invalid binding color".to_string())?;
+        let brightness = ((value >> 16) & 255) as f64 * 0.2126
+            + ((value >> 8) & 255) as f64 * 0.7152
+            + (value & 255) as f64 * 0.0722;
+        Ok(if brightness > 145.0 {
+            "#20211f"
+        } else {
+            "#f5f0e5"
+        })
+    }
 }

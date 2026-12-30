@@ -1,0 +1,31 @@
+.book-editor-tools {
+  --edge: radial-gradient(ellipse 70% 15% at 14% 3%, #fff, transparent), radial-gradient(ellipse 70% 12% at 88% 98%, #fffd, transparent), linear-gradient(120deg, #ffffff75, #ffffff0b 36%, #ffffff09 60%, #ffffff69);
+  grid-column: -2 / -1;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 52px;
+  min-height: 0;
+  padding: 9px 5px;
+  border-radius: 28px;
+}
+.book-desk .book-editor-tools::after { background: radial-gradient(ellipse 87% 14% at 45% 0%, #ffffff29, transparent), radial-gradient(ellipse 100% 16% at 60% 101%, #d1e5ff30, transparent); }
+.book-editor-tools-main, .book-editor-tools-zoom { display: flex; flex-direction: column; align-items: center; padding: 0; }
+.book-editor-tools-main { gap: 5px; }
+.book-editor-tools button { position: relative; display: grid; place-items: center; width: 39px; height: 39px; padding: 0; border: 0; border-radius: 50%; color: #dfdfe0; background: transparent; }
+.book-editor-tools button svg { stroke-width: 1.65; }
+.book-editor-tools-main button svg { width: 19px; height: 19px; }
+.book-editor-tools-main button:first-child svg { transform: translate(-1px, -1px); }
+.book-editor-tools button:hover:not(:disabled):not(.active) { color: #f5f7fc; background: #ffffff0a; }
+.book-editor-tools button.active { color: white; }
+.book-editor-tools button:focus-visible { outline: 1px solid #bfd2ea; outline-offset: 2px; }
+.book-editor-tools button:disabled { opacity: .3; }
+.book-editor-tool-add { position: absolute; right: 6px; bottom: 6px; font: 600 12px/1 -apple-system, BlinkMacSystemFont, sans-serif; }
+.book-editor-tools-zoom { width: 32px; gap: 2px; border-top: 1px solid #ffffff24; padding-top: 9px; }
+.book-editor-tools-zoom button { width: 30px; height: 28px; }
+.book-editor-tools-zoom button svg { width: 16px; height: 16px; }
+.book-editor-tools-zoom .book-editor-tools-scale { color: #f6f8ff; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }

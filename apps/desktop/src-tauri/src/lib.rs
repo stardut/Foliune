@@ -2,6 +2,7 @@ mod ai;
 mod ai_settings;
 mod airdrop;
 mod album_cover;
+mod album_directory;
 mod app_updates;
 mod backup;
 mod book_export;
@@ -85,6 +86,14 @@ async fn import_photos(
 #[tauri::command]
 async fn create_group(app: AppHandle, input: GroupInput) -> Result<Snapshot, String> {
     db::with_connection(app, move |conn| groups::create(conn, input)).await
+}
+
+#[tauri::command]
+async fn edit_album_directory(
+    app: AppHandle,
+    edit: models::AlbumDirectoryEdit,
+) -> Result<Snapshot, String> {
+    db::with_connection(app, move |conn| album_directory::edit(conn, edit)).await
 }
 
 #[tauri::command]
@@ -221,6 +230,7 @@ pub fn run() {
             snapshot_after_external_edit,
             import_photos,
             create_group,
+            edit_album_directory,
             update_group,
             album_cover::read_album_cover,
             delete_group,

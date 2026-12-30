@@ -58,6 +58,7 @@ impl Store {
              );",
         ).map_err(|e| e.to_string())?;
         migrate_photos(&conn)?;
+        crate::album_directory::init(&conn)?;
         crate::groups::init_covers(&conn)?;
         crate::works_map_covers::init(&conn)?;
         crate::books::init(&conn)?;
@@ -231,7 +232,7 @@ pub(crate) fn snapshot_with_hidden(conn: &Connection) -> Result<Snapshot, String
 
 pub(crate) const GROUP_SELECT: &str =
     "SELECT g.id,g.library,g.name,g.description,g.capacity,g.created_at,f.folder,
-            c.photo_id,c.offset_x,c.offset_y,c.zoom
+            c.photo_id,c.offset_x,c.offset_y,c.zoom,g.folder_id,g.favorite
      FROM groups g LEFT JOIN work_directory_folders f ON f.album_id=g.id
      LEFT JOIN album_covers c ON c.group_id=g.id";
 
@@ -254,6 +255,8 @@ pub(crate) fn group_from_row(row: &Row<'_>) -> rusqlite::Result<Group> {
         created_at: row.get(5)?,
         bound_folder: row.get(6)?,
         cover,
+        folder_id: row.get(11)?,
+        favorite: row.get(12)?,
     })
 }
 
@@ -368,6 +371,7 @@ fn read_snapshot(conn: &Connection, include_hidden: bool) -> Result<Snapshot, St
     Ok(Snapshot {
         photos,
         groups,
+        album_folders: crate::album_directory::read(conn)?,
         memberships,
         works_map_region_covers: crate::works_map_covers::read(conn)?,
         hidden_photo_ids,

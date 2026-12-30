@@ -25,6 +25,7 @@ jobs:
       contents: read
     outputs:
       updater: ${{ steps.source.outputs.updater }}
+      release_notes: ${{ steps.source.outputs.release_notes }}
     env:
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
@@ -65,6 +66,11 @@ jobs:
           else
             echo 'updater=false' >> "$GITHUB_OUTPUT"
           fi
+          if [ -f scripts/release-notes.mjs ]; then
+            echo 'release_notes=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'release_notes=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -73,6 +79,10 @@ jobs:
 
       - name: Validate tag and prepare release version
         run: node scripts/prepare-release.mjs
+
+      - name: Validate release notes before building
+        if: github.event_name == 'push' || steps.source.outputs.release_notes == 'true'
+        run: node scripts/release-notes.mjs "$TAG_NAME"
 
       - name: Test release preparation
         run: node --test scripts/prepare-release.test.mjs
@@ -188,6 +198,9 @@ jobs:
           shasum -a 256 "${dmg_paths[0]}"
           mkdir -p "$RUNNER_TEMP/release-artifact"
           cp "${dmg_paths[0]}" "$RUNNER_TEMP/release-artifact/"
+          if [ "${{ steps.source.outputs.release_notes }}" = 'true' ]; then
+            cp "docs/releases/${TAG_NAME#v}.md" "$RUNNER_TEMP/release-artifact/release-notes.md"
+          fi
 
       - name: Verify and stage updater archive and signature
         if: steps.source.outputs.updater == 'true'
@@ -238,6 +251,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
           UPDATER_ENABLED: ${{ needs.build.outputs.updater }}
+          RELEASE_NOTES_ENABLED: ${{ needs.build.outputs.release_notes }}
           TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
         run: node scripts/publish-release.mjs release-artifact
 

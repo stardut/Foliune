@@ -154,7 +154,7 @@
 }
 
 /* Album details keep the photographs directly beneath a single quiet header. */
-.gallery-shell main:has(> .library-workspace > .album-detail-header) { --gallery-top: 0px; }
+.gallery-shell main:has(.library-workspace > .album-detail-header) { --gallery-top: 0px; }
 .album-detail-header { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 36px; align-items: center; gap: 12px; padding-top: 6px; margin-bottom: 12px; }
 .album-detail-header:has(+ .virtual-photo-wall) { position: sticky; top: 0; z-index: 12; padding-bottom: 8px; margin-bottom: 4px; }
 .album-detail-header[data-photo-underlay]:has(+ .virtual-photo-wall)::before {
@@ -203,3 +203,19 @@
 .album-filmstrip-thumb[aria-current="true"] { background: var(--control-hover); border-color: var(--accent); }
 .library-workspace .album-filmstrip-check { top: 4px; left: 4px; width: 17px; height: 17px; background: var(--panel-solid); color: var(--ink); }
 .library-workspace.album-single-layout .selection-bar { position: static; flex: none; margin-top: 12px; }
+
+/* The directory shares the native window glass with the photographic workspace. */
+.album-directory-workspace { min-width: 0; }
+.album-directory-workspace.has-album-directory { display: flex; align-items: flex-start; gap: 24px; }
+.album-directory-workspace > .library-workspace { flex: 1; min-width: 0; }
+.album-directory-workspace.album-directory-single { height: 100%; }
+.album-directory-workspace .album-home-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.album-directory-workspace .album-directory-toggle { flex: none; }
+.album-directory-breadcrumb { display: block; margin: 5px 0 0 46px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.album-detail-title > .album-directory-toggle { margin-inline-end: 2px; }
+.album-open.album-selected { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), var(--cover-shadow); }
+.album-selection-bar { z-index: 20; }
+@media (max-width: 1120px) { .album-directory-workspace.has-album-directory { gap: 0; } }
+
+.album-directory-container { display: contents; }
+.album-directory-covered { visibility: hidden; pointer-events: none; }

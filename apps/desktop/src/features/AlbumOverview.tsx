@@ -1,6 +1,6 @@
 import { getLocale, photoCount, t } from '../lib/i18n';
 import type { ContextMenuPosition } from './use-context-menu';
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties, type DragEvent } from 'react';
 import { ChevronRight, Images } from 'lucide-react';
 import { Modal } from '../components/ui';
 import type { Group, Photo } from '../lib/types';
@@ -10,9 +10,13 @@ import { albumCoverRevision, albumCoverStyle } from './album-cover';
 import { AlbumCoverImage } from './AlbumCoverImage';
 import { WorkDirectorySourceIcon } from './WorkDirectorySourceIcon';
 
-export function AlbumOverview({ albums, busy, jobs = [], retrying, onRetry, onOpen, onMenu }: {
+export function AlbumOverview({ albums, busy, jobs = [], retrying, onRetry, onOpen, onMenu, selecting = false, selectedIds, onDragStart, onDragEnd }: {
   albums: LibraryAlbum[];
   busy: boolean;
+  selecting?: boolean;
+  selectedIds?: ReadonlySet<string>;
+  onDragStart?: (event: DragEvent<HTMLButtonElement>, id: string) => void;
+  onDragEnd?: () => void;
   jobs?: WorkDirectoryJob[];
   retrying?: ReadonlySet<string>;
   onRetry?: (job: WorkDirectoryJob) => void;
@@ -27,11 +31,15 @@ export function AlbumOverview({ albums, busy, jobs = [], retrying, onRetry, onOp
   ];
   return <div className="album-overview">
     {cards.map(({ id, group, photos, job }) => <AlbumCard key={id} group={group} photos={photos} job={job}
-      busy={busy} retrying={!!job && !!retrying?.has(job.id)} onRetry={onRetry} onOpen={onOpen} onMenu={onMenu} />)}
+      selecting={selecting} selected={selectedIds?.has(id)} onDragStart={onDragStart} onDragEnd={onDragEnd} busy={busy} retrying={!!job && !!retrying?.has(job.id)} onRetry={onRetry} onOpen={onOpen} onMenu={onMenu} />)}
   </div>;
 }
 
-function AlbumCard({ group, photos, job, busy, retrying, onRetry, onOpen, onMenu }: {
+function AlbumCard({ group, photos, job, busy, retrying, onRetry, onOpen, onMenu, selecting, selected, onDragStart, onDragEnd }: {
+  selecting: boolean;
+  selected?: boolean;
+  onDragStart?: (event: DragEvent<HTMLButtonElement>, id: string) => void;
+  onDragEnd?: () => void;
   group?: Group; photos: Photo[]; job?: WorkDirectoryJob; busy: boolean; retrying: boolean;
   onRetry?: (job: WorkDirectoryJob) => void;
   onOpen: (id: string) => void;
@@ -69,8 +77,8 @@ function AlbumCard({ group, photos, job, busy, retrying, onRetry, onOpen, onMenu
     </div>
   </>;
   return <article className={`album-item${job ? ' album-item-syncing' : ''}`}>
-    {group ? <button type="button" className="album-open" disabled={busy} onClick={() => onOpen(group.id)}
-        aria-label={t(`打开相簿 ${group.name}，${photos.length} 张照片${group.capacity !== null ? `，容量 ${group.capacity} 张` : ''}`,
+    {group ? <button type="button" className={`album-open${selected ? ' album-selected' : ''}`} aria-pressed={selecting ? !!selected : undefined} draggable={!busy && !!onDragStart} onDragStart={(event) => onDragStart?.(event, group.id)} onDragEnd={onDragEnd} disabled={busy} onClick={() => onOpen(group.id)}
+        aria-label={selecting ? t(`${selected ? '取消选择' : '选择'}相簿 ${group.name}`, `${selected ? 'Deselect' : 'Select'} album ${group.name}`) : t(`打开相簿 ${group.name}，${photos.length} 张照片${group.capacity !== null ? `，容量 ${group.capacity} 张` : ''}`,
           `Open album ${group.name}, ${photoCount(photos.length)}${group.capacity !== null ? `, capacity ${photoCount(group.capacity)}` : ''}`)}
         aria-describedby={description}
         onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onMenu(group, { x: event.clientX, y: event.clientY, source: 'mouse' }, event.currentTarget); }}

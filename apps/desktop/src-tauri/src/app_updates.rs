@@ -1,5 +1,5 @@
 use crate::locale::tr;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Webview};
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -17,6 +17,25 @@ fn disabled() -> &'static str {
 pub(crate) struct UpdateInfo {
     current_version: String,
     enabled: bool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct AvailableUpdate {
+    version: String,
+    notes: Option<ReleaseNotes>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct ReleaseNotes {
+    title: String,
+    summary: String,
+    items: Vec<ReleaseNoteItem>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct ReleaseNoteItem {
+    title: String,
+    description: String,
 }
 
 #[derive(Serialize)]
@@ -76,7 +95,7 @@ pub(crate) fn app_update_info(app: AppHandle, webview: Webview) -> Result<Update
 pub(crate) async fn check_app_update(
     app: AppHandle,
     webview: Webview,
-) -> Result<Option<String>, String> {
+) -> Result<Option<AvailableUpdate>, String> {
     require_main(&webview)?;
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     return macos::check(&app).await;

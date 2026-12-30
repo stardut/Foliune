@@ -69,7 +69,24 @@ export interface Group {
   createdAt: string;
   boundFolder?: string;
   cover?: AlbumCover | null;
+  folderId?: string | null;
+  favorite?: boolean;
 }
+
+export interface AlbumFolder {
+  id: string;
+  library: LibraryKind;
+  parentId: string | null;
+  name: string;
+}
+
+export type AlbumDirectoryEdit =
+  | { kind: 'create'; library: LibraryKind; parentId: string | null; name: string }
+  | { kind: 'rename'; id: string; name: string }
+  | { kind: 'move'; id: string; parentId: string | null }
+  | { kind: 'delete'; id: string }
+  | { kind: 'albums'; ids: string[]; folderId: string | null }
+  | { kind: 'favorite'; id: string; favorite: boolean };
 
 export interface Membership {
   groupId: string;
@@ -83,6 +100,7 @@ export interface LibrarySnapshot {
   hiddenPhotoIds?: string[];
   worksMapRegionCovers?: Record<string, string>;
   groups: Group[];
+  albumFolders?: AlbumFolder[];
   memberships: Membership[];
 }
 
@@ -109,6 +127,7 @@ export interface GroupInput {
   name: string;
   description?: string;
   capacity?: number | null;
+  folderId?: string | null;
 }
 
 export interface GroupPatch {

@@ -18,6 +18,7 @@ fn group(store: &Store, name: &str, capacity: Option<u32>) -> String {
     groups::create(
         &conn,
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: name.into(),
             description: String::new(),
@@ -452,6 +453,7 @@ fn bulk_photo_regions_atomically_save_active_work_album_members() {
     let album = groups::insert(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "work".into(),
             name: "作品".into(),
             description: String::new(),
@@ -508,6 +510,7 @@ fn bulk_photo_regions_reject_stale_or_ineligible_targets_without_partial_writes(
     let album = groups::insert(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "work".into(),
             name: "相簿".into(),
             description: String::new(),

@@ -2,7 +2,7 @@ import { t } from './i18n.ts';
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { isLocalPhoto } from './photo-availability';
-import type { AlbumCover, GroupInput, GroupPatch, ImportResult, LibraryKind, LibrarySnapshot, MembershipStatus, Photo, PhotoMetadata, PhotoPatch, PhotoRegionBaseline } from './types';
+import type { AlbumCover, AlbumDirectoryEdit, GroupInput, GroupPatch, ImportResult, LibraryKind, LibrarySnapshot, MembershipStatus, Photo, PhotoMetadata, PhotoPatch, PhotoRegionBaseline } from './types';
 
 export const isDesktop = () => isTauri();
 
@@ -58,6 +58,7 @@ export async function importPhotos(library: LibraryKind, groupId?: string): Prom
 }
 
 export const createGroup = (input: GroupInput) => mutate('create_group', { input });
+export const editAlbumDirectory = (edit: AlbumDirectoryEdit): Promise<LibrarySnapshot> => mutate('edit_album_directory', { edit });
 export const updateGroup = (id: string, patch: Pick<GroupPatch, 'cover'>, expectedCover: GroupPatch['cover'] | null) =>
   mutate('update_group', { id, patch, expectedCover: expectedCover ?? null });
 export async function readAlbumCover(groupId: string, photoId: string, expectedOriginalPath: string, expectedThumbnailPath: string, expectedCover: AlbumCover | null): Promise<ArrayBuffer> {

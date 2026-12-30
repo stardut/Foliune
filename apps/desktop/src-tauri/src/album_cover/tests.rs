@@ -9,6 +9,7 @@ fn fixture() -> (tempfile::TempDir, Store, String) {
     let group_id = groups::create(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "海岸".into(),
             description: String::new(),

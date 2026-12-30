@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { completeAsset, releaseVersion } from './prepare-release.mjs';
+import { parseReleaseNotes } from './release-notes.mjs';
 import { updaterArchive, updaterSignature, verifyUpdaterSignature } from './updater-release.mjs';
 
 function publicReleaseAsset(release, name) {
@@ -30,6 +31,14 @@ async function downloadAsset(asset, fetchImpl) {
   return response;
 }
 
+function releaseNotes(body) {
+  if (typeof body !== 'string') return undefined;
+  const markdown = body.replaceAll('\r\n', '\n').split('\n\n## 安装\n\n', 1)[0];
+  // Historical generated release logs have no topic, introduction and titled items.
+  if (!/^## .+\n\n[^\n]+\n\n- \*\*/.test(markdown)) return undefined;
+  return parseReleaseNotes(markdown);
+}
+
 async function updaterManifest(release, publicKey, fetchImpl) {
   if (!release.assets.some((asset) => [updaterArchive, updaterSignature].includes(asset?.name))) {
     // Pages serves static JSON with HTTP 200. No shipped client is older than 0.0.0.
@@ -49,8 +58,10 @@ async function updaterManifest(release, publicKey, fetchImpl) {
       },
     },
   });
+  const notes = releaseNotes(release.body);
   return {
     version: releaseVersion(release.tag_name),
+    ...(notes ? { releaseNotes: notes } : {}),
     platforms: { 'darwin-aarch64': { url: archive.browser_download_url, signature: signatureValue } },
   };
 }

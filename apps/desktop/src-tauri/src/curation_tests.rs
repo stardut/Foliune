@@ -15,6 +15,7 @@ fn setup() -> (tempfile::TempDir, Store, CurationStore, String) {
     let group = groups::create(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "主分组".into(),
             description: String::new(),
@@ -50,6 +51,7 @@ fn album_deletion_rejects_stale_selection_and_leaves_unrelated_photos_visible() 
         groups::create(
             &store.connection.lock().unwrap(),
             GroupInput {
+                folder_id: None,
                 library: "collection".into(),
                 name: name.into(),
                 description: String::new(),
@@ -267,6 +269,7 @@ fn thirty_plus_three_can_keep_twenty_nine_old_and_one_new() {
     let other = groups::create(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "另一组".into(),
             description: String::new(),

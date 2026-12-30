@@ -278,6 +278,7 @@ fn album_deletion_backups_keep_hidden_managed_files_and_local_index() {
         let group_id = crate::groups::create(
             &conn,
             crate::models::GroupInput {
+                folder_id: None,
                 library: "collection".into(),
                 name: "待删除".into(),
                 description: String::new(),
@@ -492,6 +493,7 @@ fn album(store: &Store, name: &str) -> String {
     let state = groups::create(
         &conn,
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: name.into(),
             description: String::new(),

@@ -15,6 +15,7 @@ fn setup() -> (tempfile::TempDir, Store, String, String) {
     let album = groups::insert(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "work".into(),
             name: "作品".into(),
             description: String::new(),

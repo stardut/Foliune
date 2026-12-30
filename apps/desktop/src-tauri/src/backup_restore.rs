@@ -8,6 +8,7 @@ use std::{
 };
 
 pub(super) fn validate_data(conn: &Connection) -> Result<(), String> {
+    crate::album_directory::validate_archive(conn)?;
     let has_rows = |sql| {
         conn.prepare(sql)
             .and_then(|mut statement| statement.exists([]))
@@ -66,6 +67,7 @@ pub(super) fn merge(store: &Store, root: &Path, archive: &Path) -> Result<Restor
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|error| error.to_string())?;
         let photo_count = copy_photos(&tx, root, &mut created)?;
+        crate::album_directory::merge_archive(&tx)?;
         let skipped_membership_count = merge_albums(&tx)?;
         crate::works_map_covers::merge_archive(&tx)?;
         let skipped_document_count = merge_documents(&tx)?;
@@ -218,8 +220,8 @@ fn merge_albums(conn: &Connection) -> Result<usize, String> {
          WHERE NOT EXISTS (SELECT 1 FROM main.groups g WHERE g.id=a.id)
            AND NOT EXISTS (SELECT 1 FROM main.work_directory_jobs j WHERE j.album_id=a.id);
 
-         INSERT INTO main.groups(id,library,name,description,capacity,created_at)
-         SELECT a.id,a.library,a.name,a.description,a.capacity,a.created_at
+         INSERT INTO main.groups(id,library,name,description,capacity,created_at,folder_id,favorite)
+         SELECT a.id,a.library,a.name,a.description,a.capacity,a.created_at,a.folder_id,a.favorite
          FROM restore_archive.groups a JOIN restore_albums n ON n.id=a.id;
 
          WITH eligible AS (

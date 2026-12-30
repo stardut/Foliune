@@ -378,6 +378,7 @@ mod macos {
             groups::create(
                 &store.connection.lock().unwrap(),
                 GroupInput {
+                    folder_id: None,
                     library: "collection".into(),
                     name: name.into(),
                     description: String::new(),

@@ -14,6 +14,7 @@ fn setup() -> (tempfile::TempDir, Store, CollageInput) {
     let group = groups::create(
         &store.connection.lock().unwrap(),
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "来源".into(),
             description: String::new(),

@@ -1,4 +1,4 @@
-use super::{disabled, UpdateError, UpdateProgress};
+use super::{disabled, AvailableUpdate, UpdateError, UpdateProgress};
 use crate::locale::{display_format, tr};
 use crate::{db::Store, restart_gate::RestartGate, work_directory::runtime};
 use std::{
@@ -77,7 +77,7 @@ pub(super) fn setup(app: &AppHandle) {
     });
 }
 
-pub(super) async fn check(app: &AppHandle) -> Result<Option<String>, String> {
+pub(super) async fn check(app: &AppHandle) -> Result<Option<AvailableUpdate>, String> {
     let state = app.try_state::<AppUpdates>().ok_or_else(disabled)?;
     let mut pending = state.pending.try_lock().map_err(|_| {
         tr(
@@ -95,16 +95,34 @@ pub(super) async fn check(app: &AppHandle) -> Result<Option<String>, String> {
         .check()
         .await
         .map_err(check_error)?;
-    if let Some(candidate) = &mut update {
-        candidate.timeout = Some(Duration::from_secs(300));
-    }
-    let version = update.as_ref().map(|update| update.version.clone());
+    let available = if let Some(update) = &mut update {
+        update.timeout = Some(Duration::from_secs(300));
+        let notes = update
+            .raw_json
+            .get("releaseNotes")
+            .map(|value| {
+                serde::Deserialize::deserialize(value).map_err(|_| {
+                    tr(
+                        "更新日志格式无效，请稍后重新检查。",
+                        "The release notes are invalid. Check for updates again later.",
+                    )
+                    .to_string()
+                })
+            })
+            .transpose()?;
+        Some(AvailableUpdate {
+            version: update.version.clone(),
+            notes,
+        })
+    } else {
+        None
+    };
     *pending = update.map(|update| PendingUpdate {
         update,
         package: None,
         installed: false,
     });
-    Ok(version)
+    Ok(available)
 }
 
 async fn download(

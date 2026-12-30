@@ -130,7 +130,7 @@ export function SinglePhotoView({ photos, selected, initialCursor, rememberCurso
     function navigate(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      if (isPhotoMenuTracking() || document.querySelector('dialog[open]') || album?.querySelector('.album-detail-header [aria-expanded="true"]')) return;
+      if (isPhotoMenuTracking() || document.querySelector('dialog[open]') || album?.querySelector('.album-detail-header [aria-haspopup="menu"][aria-expanded="true"]')) return;
       const target = event.target;
       if (target instanceof Element && target !== document.body && target !== document.documentElement
         && (!album?.contains(target) || target.closest('input, textarea, select, [contenteditable], .album-sort'))) return;

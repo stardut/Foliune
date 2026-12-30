@@ -24,13 +24,19 @@ pub(crate) fn init_covers(conn: &Connection) -> Result<(), String> {
 }
 
 pub fn create(conn: &Connection, input: GroupInput) -> Result<Snapshot, String> {
-    insert(conn, input)?;
-    snapshot(conn)
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    insert(&tx, input)?;
+    let snapshot = snapshot(&tx)?;
+    tx.commit().map_err(|error| error.to_string())?;
+    Ok(snapshot)
 }
 
 pub(crate) fn insert(conn: &Connection, input: GroupInput) -> Result<String, String> {
     models::library(&input.library)?;
     let name = models::name(&input.name)?;
+    crate::album_directory::ensure_library(conn, input.folder_id.as_deref(), &input.library)?;
     if input.capacity == Some(0) {
         return Err(tr(
             "分组容量必须大于 0",
@@ -39,8 +45,8 @@ pub(crate) fn insert(conn: &Connection, input: GroupInput) -> Result<String, Str
         .into());
     }
     let id = uuid::Uuid::new_v4().to_string();
-    conn.execute("INSERT INTO groups(id,library,name,description,capacity,created_at) VALUES(?1,?2,?3,?4,?5,?6)",
-        params![id, input.library, name, input.description.trim(), input.capacity, chrono::Utc::now().to_rfc3339()]).map_err(|e| e.to_string())?;
+    conn.execute("INSERT INTO groups(id,library,name,description,capacity,created_at,folder_id) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+        params![id, input.library, name, input.description.trim(), input.capacity, chrono::Utc::now().to_rfc3339(), input.folder_id]).map_err(|e| e.to_string())?;
     Ok(id)
 }
 

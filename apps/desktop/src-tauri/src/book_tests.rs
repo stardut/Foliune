@@ -50,6 +50,7 @@ fn album_deletion_hides_history_only_photo_and_preserves_current_book_on_restore
     let album = groups::create(
         &conn,
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "删除画册素材相簿".into(),
             description: String::new(),
@@ -187,6 +188,7 @@ fn book_uses_both_libraries_and_survives_group_discard_and_reopen() {
     let group = groups::create(
         &conn,
         GroupInput {
+            folder_id: None,
             library: "collection".into(),
             name: "收藏组".into(),
             description: String::new(),

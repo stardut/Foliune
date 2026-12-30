@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { t } from '../lib/i18n';
 import { ArrowLeft, CheckCheck, Grid2X2, Image, ImagePlus, LayoutTemplate, MapPin, MoreHorizontal, Play, Radio, Trash2, Undo2, X } from 'lucide-react';
 import { DropdownMenu } from '../components/DropdownMenu';
@@ -14,7 +15,8 @@ const layouts = [
 const photoSortOptions = Object.keys(photoSortLabels) as PhotoSort[];
 const workViewOptions = [{ id: 'none', label: t('不分组', 'No Grouping') }, { id: 'location', label: t('地点', 'Location') }, { id: 'project', label: t('项目', 'Project') }] as const;
 
-export function AlbumDetailHeader({ name, homeTitle, discarded, activeLabel, canImport, canPlay, canSort, selection, airDrop, shootingRegion, layout, thumbnailSize, sort, onBack, onImport, onPlay, onStatus, onLayout, onSort, workView, onWorkView, onBeforeMenuOpen, onMenuOpenChange, onFocusWall }: {
+export function AlbumDetailHeader({ sidebarToggle, name, homeTitle, discarded, activeLabel, canImport, canPlay, canSort, selection, airDrop, shootingRegion, layout, thumbnailSize, sort, onBack, onImport, onPlay, onStatus, onLayout, onSort, workView, onWorkView, onBeforeMenuOpen, onMenuOpenChange, onFocusWall }: {
+  sidebarToggle?: ReactNode;
   name: string; homeTitle: string; discarded: boolean; activeLabel: string;
   canImport: boolean; canPlay: boolean; canSort: boolean; layout: AlbumPhotoLayout;
   thumbnailSize?: { value: number; onChange: (value: number) => void; disabled: boolean };
@@ -31,7 +33,7 @@ export function AlbumDetailHeader({ name, homeTitle, discarded, activeLabel, can
 }) {
   return <header className="album-detail-header">
     <button type="button" className="icon-button" aria-label={t(`返回${homeTitle}`, `Back to ${homeTitle}`)} title={t(`返回${homeTitle}`, `Back to ${homeTitle}`)} onClick={onBack}><ArrowLeft size={18} /></button>
-    <div className="album-detail-title"><h1 title={name}>{name}</h1>{discarded && <><span className="album-discarded-label">{t('已废弃', 'Rejected')}</span><button type="button" className="text-button album-return" onClick={() => onStatus(false)}>{t(`返回${activeLabel}`, `Back to ${activeLabel}`)}</button></>}</div>
+    <div className="album-detail-title">{sidebarToggle}<h1 title={name}>{name}</h1>{discarded && <><span className="album-discarded-label">{t('已废弃', 'Rejected')}</span><button type="button" className="text-button album-return" onClick={() => onStatus(false)}>{t(`返回${activeLabel}`, `Back to ${activeLabel}`)}</button></>}</div>
     <div className="album-view-controls">
       <div className="album-view-options" role="group" aria-label={t('显示方式', 'View Mode')}>
         {layouts.map(({ id, label, Icon }) => <button key={id} type="button" className={`icon-button ${layout === id ? 'is-active' : ''}`} aria-pressed={layout === id} aria-label={label} title={label} onClick={() => onLayout(id)}><Icon size={17} aria-hidden="true" /></button>)}

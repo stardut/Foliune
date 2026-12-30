@@ -6,6 +6,13 @@
 .settings-language .dropdown-select { inline-size: 160px; }
 .settings-row p { margin: 5px 0 0; }
 .settings-update > p, .settings-cli > p { margin: 10px 0 0; }
+.settings-update-notes { max-width: 660px; margin-top: 14px; overflow-wrap: anywhere; }
+.settings-update-notes h3 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 500; line-height: 1.5; }
+.settings-update-notes p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.settings-update-notes > p { margin-top: 3px; }
+.settings-update-notes ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.settings-update-notes li { display: grid; grid-template-columns: 6em minmax(0, 1fr); align-items: baseline; gap: 12px; font-size: 13px; }
+.settings-update-notes strong { color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.7; }
 .settings-cli .settings-row > div { flex: 1 1 270px; }
 .settings-cli-example { margin-top: 12px; }
 .settings-cli-example p { margin: 4px 0 0; }

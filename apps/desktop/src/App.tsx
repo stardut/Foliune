@@ -338,7 +338,7 @@ export default function App({ resumeSettings = false }: { resumeSettings?: boole
       initialModel={result?.space === 'models' ? result.model : undefined} onBackToSearch={result ? returnToSearch : undefined} />;
     if (space === 'planning') return <PlanningWorkspace snapshot={snapshot} photos={snapshot.photos} onSnapshot={setSnapshot} onDirtyChange={setPlanningDirty} onBusyChange={setPlanningBusy}
       initialPlan={result?.space === 'planning' ? result.plan : undefined} onBackToSearch={result ? returnToSearch : undefined} />;
-    return <SettingsWorkspace appreciation={appreciation} snapshot={snapshot} directory={workDirectory} onRestored={setSnapshot} onBusyChange={setSettingsBusy}
+    return <SettingsWorkspace appreciation={appreciation} directory={workDirectory} onRestored={setSnapshot} onBusyChange={setSettingsBusy}
       workspaceVisibility={workspaceVisibility} onWorkspaceVisibilityChange={changeWorkspaceVisibility}
       update={appUpdate} updateBlocked={updateBlocked} onUpdate={() => startUpdate('settings')}
       cli={cliInstall} cliBlocked={cliBlocked} onInstallCli={() => startCliInstall(false)} />;

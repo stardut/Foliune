@@ -72,6 +72,7 @@ fn album_deletion_keeps_model_samples_and_legacy_social_photos() {
     let album = crate::groups::create(
         &conn,
         crate::models::GroupInput {
+            folder_id: None,
             library: "work".into(),
             name: "素材".into(),
             description: String::new(),
@@ -103,6 +104,7 @@ fn whole_record_deletion_hides_only_photos_that_lose_their_last_current_referenc
         panic!("expected nine photos")
     };
     let group = |name: &str| GroupInput {
+        folder_id: None,
         library: "work".into(),
         name: name.into(),
         description: String::new(),

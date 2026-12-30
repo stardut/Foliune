@@ -9,7 +9,15 @@ import { getLocale, resumeLanguageSettings } from './lib/i18n';
 import './index.css';
 
 const removeInputModality = installInputModality(document);
-import.meta.hot?.dispose(removeInputModality);
+// Cancel WebView file/URL navigation while retaining the application's HTML drop handlers.
+const preventDropNavigation = (event: DragEvent) => event.preventDefault();
+window.addEventListener('dragover', preventDropNavigation, true);
+window.addEventListener('drop', preventDropNavigation, true);
+import.meta.hot?.dispose(() => {
+  removeInputModality();
+  window.removeEventListener('dragover', preventDropNavigation, true);
+  window.removeEventListener('drop', preventDropNavigation, true);
+});
 
 async function mountApp() {
   const locale = getLocale();

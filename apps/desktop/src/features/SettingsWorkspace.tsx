@@ -1,4 +1,4 @@
-import { albumCount, photoCount, readLanguagePreference, saveLanguagePreference, t, type LanguagePreference } from '../lib/i18n';
+import { readLanguagePreference, saveLanguagePreference, t, type LanguagePreference } from '../lib/i18n';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArchiveRestore, Download, LoaderCircle } from 'lucide-react';
@@ -45,9 +45,8 @@ export function LanguageSettings({ disabled }: { disabled: boolean }) {
   </section>;
 }
 
-export function SettingsWorkspace({ appreciation, snapshot, directory, onRestored, onBusyChange, workspaceVisibility, onWorkspaceVisibilityChange, update, updateBlocked, onUpdate, cli, cliBlocked, onInstallCli }: {
+export function SettingsWorkspace({ appreciation, directory, onRestored, onBusyChange, workspaceVisibility, onWorkspaceVisibilityChange, update, updateBlocked, onUpdate, cli, cliBlocked, onInstallCli }: {
   appreciation: ReturnType<typeof useAppreciationSettings>;
-  snapshot: LibrarySnapshot;
   directory: ReturnType<typeof useWorkDirectory>;
   onRestored: (snapshot: LibrarySnapshot) => void;
   onBusyChange: (busy: boolean) => void;
@@ -137,7 +136,7 @@ export function SettingsWorkspace({ appreciation, snapshot, directory, onRestore
   }
 
   return <section>
-    <WorkspaceHeader title={t('设置', 'Settings')} count={`${photoCount(snapshot.photos.length)} · ${albumCount(snapshot.groups.length)}`} />
+    <WorkspaceHeader title={t('设置', 'Settings')} />
     <LanguageSettings disabled={updateBlocked || backupBusy || directoryBusy || installingCli} />
     <AppUpdateSettings update={update} updateBlocked={updateBlocked || backupBusy || directoryBusy} onUpdate={onUpdate} />
     <CliInstallSettings cli={cli} blocked={cliBlocked || backupBusy || directoryBusy} onInstall={onInstallCli} />

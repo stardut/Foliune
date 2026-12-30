@@ -101,6 +101,7 @@ fn album_deletion_preserves_plan_references_and_rejects_new_hidden_references() 
     let album = crate::groups::create(
         &conn,
         crate::models::GroupInput {
+            folder_id: None,
             library: "work".into(),
             name: "策划素材".into(),
             description: String::new(),

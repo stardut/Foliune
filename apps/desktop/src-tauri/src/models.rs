@@ -51,6 +51,49 @@ pub struct Group {
     pub cover: Option<AlbumCover>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bound_folder: Option<String>,
+    pub folder_id: Option<String>,
+    pub favorite: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlbumFolder {
+    pub id: String,
+    pub library: String,
+    pub parent_id: Option<String>,
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum AlbumDirectoryEdit {
+    #[serde(rename_all = "camelCase")]
+    Create {
+        library: String,
+        parent_id: Option<String>,
+        name: String,
+    },
+    Rename {
+        id: String,
+        name: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Move {
+        id: String,
+        parent_id: Option<String>,
+    },
+    Delete {
+        id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Albums {
+        ids: Vec<String>,
+        folder_id: Option<String>,
+    },
+    Favorite {
+        id: String,
+        favorite: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,6 +119,7 @@ pub struct Membership {
 pub struct Snapshot {
     pub photos: Vec<Photo>,
     pub groups: Vec<Group>,
+    pub album_folders: Vec<AlbumFolder>,
     pub memberships: Vec<Membership>,
     pub works_map_region_covers: std::collections::HashMap<String, String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -90,6 +134,7 @@ pub struct GroupInput {
     #[serde(default)]
     pub description: String,
     pub capacity: Option<u32>,
+    pub folder_id: Option<String>,
 }
 
 pub fn library(value: &str) -> Result<(), String> {

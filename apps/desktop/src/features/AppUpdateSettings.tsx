@@ -13,6 +13,7 @@ export function AppUpdateSettings({ update, updateBlocked, onUpdate }: {
   const canUpdate = status.type === 'available' || status.type === 'updateError';
   const checking = status.type === 'checking';
   const updating = status.type === 'updating';
+  const notes = 'notes' in status ? status.notes : null;
   const checkError = status.type === 'checkError' ? status.error : status.type === 'available' ? status.checkError : undefined;
   const label = status.type === 'available' ? t('立即更新', 'Update Now')
     : status.type === 'updateError' ? retryUpdateLabel[status.stage]
@@ -46,6 +47,16 @@ export function AppUpdateSettings({ update, updateBlocked, onUpdate }: {
     {'version' in status && <p className="muted" role="status">
       {status.type === 'updateError' && status.stage === 'restart' ? t(`版本 ${status.version} 已安装，等待重启`, `Version ${status.version} installed. Restart pending.`) : t(`新版本 ${status.version}`, `Version ${status.version} available`)}
     </p>}
+    {notes && <section className="settings-update-notes" aria-label={t('更新日志', 'Release Notes')}>
+      <h3>{notes.title}</h3>
+      <p>{notes.summary}</p>
+      <ul role="list">
+        {notes.items.map((item, index) => <li key={index}>
+          <strong>{item.title}</strong>
+          <p>{item.description}</p>
+        </li>)}
+      </ul>
+    </section>}
     {canUpdate && updateBlocked && <p className="muted">{t('请先完成当前编辑或图库操作。', 'Finish the current edit or library operation first.')}</p>}
     {checkError && <p className="form-error settings-error" role="alert">{checkError}</p>}
   </section>;

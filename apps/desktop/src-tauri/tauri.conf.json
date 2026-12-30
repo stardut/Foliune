@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Foliune",
+        "dragDropEnabled": false,
         "theme": "Dark",
         "backgroundColor": "#232423",
         "width": 1320,

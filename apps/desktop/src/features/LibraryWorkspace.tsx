@@ -1,6 +1,6 @@
 import { albumCount, photoCount, t } from '../lib/i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, CheckCheck, FolderPlus, Grid2X2, ImagePlus, LayoutTemplate, Map as MapIcon, Play, X } from 'lucide-react';
+import { ArrowUpRight, CheckCheck, FolderPlus, Grid2X2, ImagePlus, LayoutTemplate, Map as MapIcon, PanelLeft, Play, X } from 'lucide-react';
 import * as api from '../lib/api';
 import type { AlbumCover, Group, LibraryKind, LibrarySnapshot, Photo } from '../lib/types';
 import type { CurationDraft, GroupCurationPatch, GroupInfoInput } from '../lib/curation-types';
@@ -33,6 +33,7 @@ import { COLLAGE_MAX_PHOTOS } from './collage/collage-layout';
 import type { useWorkDirectory } from './use-work-directory';
 import { WorksMap } from './works-map/WorksMap';
 import { PhotoRegionBatchDialog, type PhotoRegionBatch } from './works-map/PhotoRegionBatchDialog';
+import { AlbumDirectorySidebar, beginAlbumDrag, endAlbumDrag, useAlbumDirectory } from './album-directory';
 
 let preferredPhotoLayout: Exclude<AlbumPhotoLayout, 'single'> = 'exhibition';
 let prefersSinglePhoto = false;
@@ -77,16 +78,19 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   { space: LibraryKind; searchResults?: never } | { space: 'search'; searchResults: SearchPhotoWall }
 )) {
   const [working, setBusy] = useState(false);
+  const [directoryBusy, setDirectoryBusy] = useState(false);
+  const [directoryDialogOpen, setDirectoryDialogOpen] = useState(false);
+  const [newAlbumFolderId, setNewAlbumFolderId] = useState<string | null>(null);
   const [sourceBusy, setSourceBusy] = useState(false);
   const [pickingSource, setPickingSource] = useState(false);
   const [bookBusy, setBookBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const sharingRef = useRef(false);
-  const busy = working || sourceBusy || bookBusy || sharing;
+  const busy = working || sourceBusy || bookBusy || sharing || directoryBusy;
   const [gridThumbnailSize, setGridThumbnailSize] = useThumbnailSize('grid');
   const supportsAirDrop = api.isDesktop() && window.navigator.userAgent.includes('Macintosh');
   const [collage, setCollage] = useState<{ photoIds: string[] } | null>(null);
-  useEffect(() => { if (!collage) onBusyChange?.(busy); return () => { if (!collage) onBusyChange?.(false); }; }, [busy, collage, onBusyChange]);
+  useEffect(() => { if (!collage) onBusyChange?.(busy || directoryDialogOpen); return () => { if (!collage) onBusyChange?.(false); }; }, [busy, collage, directoryDialogOpen, onBusyChange]);
   const toast = useToast();
   const [social, setSocial] = useState<{ photoIds: string[] } | null>(null);
   const workspaceRef = useRef<HTMLElement>(null);
@@ -98,6 +102,9 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   const wallRef = useRef<PhotoCanvasHandle>(null);
   const albumHomeScroll = useRef(0);
   const albumScroll = useRef(0);
+  const navigationRestore = useRef<{ id: string; scrollTop: number } | null>(null);
+  const albumPositions = useRef(new Map<string, { scrollTop: number; cursor: SinglePhotoCursor | null }>());
+  const [selectedAlbums, setSelectedAlbums] = useState<string[]>([]);
   const photoCursor = useRef<SinglePhotoCursor | null>(null);
   const rememberSinglePhoto = useCallback((cursor: SinglePhotoCursor) => { photoCursor.current = cursor; }, []);
   const [restorePhoto, setRestorePhoto] = useState<WallPhotoRestore>();
@@ -165,9 +172,34 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   const currentGroup = currentAlbum?.group;
   const singleAlbum = space !== 'search' && !!currentGroup && layout === 'single';
   const albumHome = space !== 'search' && groupId === null;
-  const orderedAlbums = useMemo(() => albumHome && albumIndex ? sortLibraryAlbums(albumIndex.albums, albumSort) : [], [albumHome, albumIndex, albumSort]);
+  const directory = useAlbumDirectory({ snapshot, library, activeAlbumId: groupId, albumsById: albumIndex?.byGroupId ?? null, onChanged: onSnapshot,
+    busy: working || sourceBusy || bookBusy || sharing || importDisabled,
+    onBusyChange: setDirectoryBusy, onDialogOpenChange: setDirectoryDialogOpen,
+    onAlbumsMoved: () => setSelectedAlbums([]), onAlbumMenu: showAlbumMenu,
+    onCreateAlbum: (folderId) => openNewAlbum(folderId),
+    onOpenAlbum: (id) => openAlbum(id, true), onError: (message) => onFeedback(message, true), onFilterChange: () => {
+      openAlbum(null); setSelectedAlbums([]); albumHomeScroll.current = 0;
+      workspaceRef.current?.closest('main')?.scrollTo({ top: 0 });
+    } });
+  const visibleAlbumIds = useMemo(() => new Set(directory.visibleGroups.map((group) => group.id)), [directory.visibleGroups]);
+  const orderedAlbums = useMemo(() => {
+    if (!albumHome || !albumIndex) return [];
+    const visible = albumIndex.albums.filter(({ group }) => visibleAlbumIds.has(group.id));
+    if (directory.filter === 'recent') {
+      const positions = new Map(directory.visibleGroups.map((group, index) => [group.id, index]));
+      return visible.sort((a, b) => positions.get(a.group.id)! - positions.get(b.group.id)!);
+    }
+    return sortLibraryAlbums(visible, albumSort);
+  }, [albumHome, albumIndex, albumSort, visibleAlbumIds, directory.filter, directory.visibleGroups]);
+  const currentAlbumSelection = selectedAlbums.filter((id) => visibleAlbumIds.has(id));
+  const selectedAlbumIds = new Set(currentAlbumSelection);
+  useEffect(() => { setSelectedAlbums((ids) => ids.every((id) => visibleAlbumIds.has(id)) ? ids : ids.filter((id) => visibleAlbumIds.has(id))); }, [visibleAlbumIds]);
+  const showDirectory = space !== 'search' && !worksMap && !social && !collage;
+  const sidebarToggle = <button type="button" className="icon-button album-directory-toggle" aria-label={directory.sidebarOpen ? t('收起相簿侧栏', 'Hide Album Sidebar') : t('展开相簿侧栏', 'Show Album Sidebar')} title={t('相簿侧栏', 'Album Sidebar')} aria-expanded={directory.sidebarOpen} onClick={() => directory.setSidebarOpen(!directory.sidebarOpen)}><PanelLeft size={17} aria-hidden="true" /></button>;
+  function toggleAlbum(id: string) { setSelectedAlbums((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]); }
+
   const browsingIdle = space !== 'search' && !busy && !albumToolsOpen && !albumSortOpen && !selected.length && !groupForm && !coverTarget && !deleteConfirm && !detailId && !photoRegionBatch && !preview && !mapReview
-    && !pickingSource && !draft && !addToGroup && !addingToBook && !comparing && !social && !collage;
+    && !pickingSource && !draft && !addToGroup && !addingToBook && !comparing && !social && !collage && !currentAlbumSelection.length && !directoryDialogOpen;
   useLayoutEffect(() => {
     onBrowsingIdleChange?.(browsingIdle);
     return () => onBrowsingIdleChange?.(false);
@@ -222,19 +254,19 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     return sortAlbumPhotos(albumPhotos, photoSort);
   }, [albumPhotos, photoSort, searchPhotos, workSections]);
   const wallPhotos = useMemo(() => previewCount === undefined ? photos : photos.slice(0, previewCount), [photos, previewCount]);
-  const menuContext = JSON.stringify([space, groupId, status, searchTerm, previewCount, workView, albumSort, photoSort, layout, !!detailId, !!photoRegionBatch, !!preview, pickingSource, !!draft, !!groupForm, !!coverTarget, !!addToGroup, !!addingToBook, !!comparing, !!deleteConfirm, !!social, !!collage, worksMap]);
+  const menuContext = JSON.stringify([space, groupId, status, searchTerm, previewCount, workView, albumSort, photoSort, layout, !!detailId, !!photoRegionBatch, !!preview, pickingSource, !!draft, !!groupForm, !!coverTarget, !!addToGroup, !!addingToBook, !!comparing, !!deleteConfirm, !!social, !!collage, worksMap, directory.filter, currentAlbumSelection]);
   const photoIds = useMemo(() => new Set(wallPhotos.map((photo) => photo.id)), [wallPhotos]);
   const currentSelection = useMemo(() => selected.filter((id) => photoIds.has(id)), [selected, photoIds]);
   const selectedIds = useMemo(() => new Set(currentSelection), [currentSelection]);
   const allSelected = photoIds.size > 0 && selectedIds.size === photoIds.size;
   const selectAllLabel = allSelected ? t('取消全选', 'Deselect All') : searchPreview ? t('全选预览照片', 'Select All Preview Photos') : t('全选', 'Select All');
-  const actionState = useRef({ context: menuContext, busy: busy || importDisabled, ids: photoIds, preview });
-  actionState.current = { context: menuContext, busy: busy || importDisabled, ids: photoIds, preview };
+  const actionState = useRef({ context: menuContext, busy: busy || importDisabled || directoryDialogOpen, ids: photoIds, preview });
+  actionState.current = { context: menuContext, busy: busy || importDisabled || directoryDialogOpen, ids: photoIds, preview };
   const openPhotoMenu = usePhotoMenu(menuContext, (message) => onFeedback(message, true));
   const syncingAlbums = useMemo(() => new Set(workDirectory?.jobs.filter((job) => job.status !== 'failed' || workDirectory.retrying?.has(job.id)).map((job) => job.albumId)), [workDirectory?.jobs, workDirectory?.retrying]);
   const hiddenPhotoIds = useMemo(() => new Set(snapshot.hiddenPhotoIds), [snapshot.hiddenPhotoIds]);
-  const albumMenuState = useRef({ context: menuContext, busy: busy || importDisabled, albumIndex, syncingAlbums, hiddenPhotoIds, onPlay });
-  albumMenuState.current = { context: menuContext, busy: busy || importDisabled, albumIndex, syncingAlbums, hiddenPhotoIds, onPlay };
+  const albumMenuState = useRef({ context: menuContext, busy: busy || importDisabled || directoryDialogOpen, albumIndex, syncingAlbums, hiddenPhotoIds, onPlay });
+  albumMenuState.current = { context: menuContext, busy: busy || importDisabled || directoryDialogOpen, albumIndex, syncingAlbums, hiddenPhotoIds, onPlay };
   const openAlbumMenu = useContextMenu('album', menuContext, (message) => onFeedback(message, true));
   useEffect(() => { setSelected([]); }, [space, groupId, status, searchTerm, searchPreview]);
   useEffect(() => {
@@ -243,8 +275,10 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   useLayoutEffect(() => {
     restoringAlbumScroll.current = false;
     if (space === 'search' || social || collage) return;
-    const top = groupId === null ? albumHomeScroll.current : 0;
-    if (groupId === null) albumHomeScroll.current = 0;
+    const remembered = groupId && navigationRestore.current?.id === groupId ? navigationRestore.current : null;
+    navigationRestore.current = null;
+    const top = groupId === null ? albumHomeScroll.current : remembered?.scrollTop ?? 0;
+    if (remembered) { albumScroll.current = remembered.scrollTop; restoringAlbumScroll.current = true; }
     workspaceRef.current?.closest('main')?.scrollTo({ top });
   }, [space, groupId, status, workView, albumSort, photoSort]);
   useLayoutEffect(() => {
@@ -288,7 +322,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
   useEffect(() => {
     if (social || collage) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isPhotoMenuTracking() && !document.querySelector('dialog[open]')) setSelected([]);
+      if (event.key === 'Escape' && !isPhotoMenuTracking() && !document.querySelector('dialog[open]')) { setSelected([]); setSelectedAlbums([]); }
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [social, collage]);
@@ -352,15 +386,21 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     setRestorePhoto(undefined);
     setPreview(null);
   }
-  function openAlbum(id: string | null) {
-    if (albumHome && id !== null) {
-      albumHomeScroll.current = workspaceRef.current?.closest('main')?.scrollTop ?? 0;
-    }
-    if (id !== groupId) {
-      stopReveal();
-      pendingAlbumSlide.current = { id, ready: false };
-    }
-    resetAlbumPosition(); setGroupId(id); setStatus('active'); setDetailId(null); setSelected([]);
+  function openAlbum(id: string | null, rememberPosition = false) {
+    if (id === groupId) return;
+    const scrollTop = workspaceRef.current?.closest('main')?.scrollTop ?? 0;
+    if (albumHome) albumHomeScroll.current = scrollTop;
+    else if (groupId && status === 'active') albumPositions.current.set(groupId, { scrollTop, cursor: singleAlbum ? photoCursor.current : wallRef.current?.viewportPhoto() ?? photoCursor.current });
+    stopReveal();
+    pendingAlbumSlide.current = { id, ready: false };
+    resetAlbumPosition();
+    const remembered = id && rememberPosition ? albumPositions.current.get(id) : undefined;
+    navigationRestore.current = id && remembered ? { id, scrollTop: remembered.scrollTop } : null;
+    if (remembered) { photoCursor.current = remembered.cursor; if (remembered.cursor && !singleAlbum) setRestorePhoto({ id: remembered.cursor.id, scrollTop: remembered.scrollTop }); }
+    setGroupId(id); setStatus('active'); setDetailId(null); setSelected([]); setSelectedAlbums([]);
+  }
+  function openNewAlbum(folderId: string | null = directory.currentFolderId) {
+    setNewAlbumFolderId(folderId); setGroupForm('new');
   }
   function openWorksMap() {
     settleAlbumSlide();
@@ -467,6 +507,9 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
         if (!current) return;
         albumMenuState.current.onPlay(albumPlaybackPhotoIds(current));
       } },
+      { id: 'favorite', text: group.favorite ? t('取消常用', 'Remove from Favorites') : t('设为常用', 'Add to Favorites'), disabled: !allowed(), allowed, run: () => { const current = target(); if (current) void directory.toggleFavorite(current.group); } },
+      { id: 'move', text: selectedAlbumIds.has(group.id) && currentAlbumSelection.length > 1 ? t(`移动 ${currentAlbumSelection.length} 本相簿到目录…`, `Move ${currentAlbumSelection.length} Albums to Folder…`) : t('移动到目录…', 'Move to Folder…'), disabled: !allowed(), allowed, run: () => directory.openMoveAlbums(selectedAlbumIds.has(group.id) ? currentAlbumSelection : [group.id]) },
+      ...(albumHome && visibleAlbumIds.has(group.id) ? [{ id: 'select', text: selectedAlbumIds.has(group.id) ? t('取消选择', 'Deselect') : t('选择', 'Select'), disabled: !allowed(), allowed, run: () => toggleAlbum(group.id) }] : []),
       { id: 'info', text: t('相簿信息…', 'Album Info…'), disabled: busy || importDisabled, allowed, run: () => { const current = target(); if (current) setGroupForm(current.group); } },
       ...(group.library === 'work' ? [{ id: 'shooting-region', text: albumPhotoRegionLabel, disabled: !canSetRegion(), allowed: canSetRegion, run: () => { const current = target(); if (current) openPhotoRegionBatch(current); } }] : []),
       ...(supportsAirDrop ? [{ id: 'airdrop', text: albumAirDropLabel(count), disabled: !canShare(), allowed: canShare, run: () => void shareAirDrop(group.id) }] : []),
@@ -581,7 +624,9 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
       gridThumbnailSize={searchPreview ? undefined : gridThumbnailSize} compactAlbumPair={!!currentGroup} restore={restorePhoto} onRestored={finishWallRestore}
       onReveal={onReveal ?? (albumSlide && albumSlide.id === groupId ? onAlbumWallReady : undefined)} />;
   }
-  return <section ref={workspaceRef} className={social || collage ? undefined : `library-workspace library-${space}${singleAlbum && photos.length ? ' album-single-layout' : ''}${previewCount !== undefined ? ' search-photo-preview' : ''}`} aria-label={space === 'work' ? t('作品图库', 'Work Library') : space === 'search' ? t('照片搜索结果', 'Photo Search Results') : t('收藏图库', 'Collection Library')}>
+  return <div className={`album-directory-workspace${showDirectory ? ' has-album-directory' : ''}${singleAlbum && photos.length && showDirectory ? ' album-directory-single' : ''}`}>
+    {showDirectory && <div className={preview ? 'album-directory-container album-directory-covered' : 'album-directory-container'}><AlbumDirectorySidebar {...directory.sidebarProps} /></div>}
+    <section ref={workspaceRef} className={social || collage ? undefined : `library-workspace library-${space}${singleAlbum && photos.length ? ' album-single-layout' : ''}${previewCount !== undefined ? ' search-photo-preview' : ''}`} aria-label={space === 'work' ? t('作品图库', 'Work Library') : space === 'search' ? t('照片搜索结果', 'Photo Search Results') : t('收藏图库', 'Collection Library')}>
     {worksMap && albumHome && space === 'work' && albumIndex
       ? <WorksMap albums={albumIndex.albums} hiddenPhotoIds={snapshot.hiddenPhotoIds} onBack={() => setWorksMap(false)} onReviewChange={setMapReview}
         regionCovers={snapshot.worksMapRegionCovers} busy={busy || importDisabled} onFeedback={onFeedback}
@@ -595,7 +640,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
         }} />
       : collage ? <CollageWorkspace snapshot={snapshot} library={library} initialPhotoIds={collage.photoIds} onDirtyChange={onDirtyChange} onBusyChange={onBusyChange} onRelink={onRelink} onExit={returnToAlbum} onExported={(path) => { toast({ title: t(`已导出 ${exportedFileName(path)}`, `Exported ${exportedFileName(path)}`), dismissible: false }); returnToAlbum(); }} /> : social ? <SocialWorkspace snapshot={snapshot} initialPhotoIds={social.photoIds} onExit={returnToAlbum} onRelink={onRelink} /> : <>
     {currentGroup && space !== 'search' ? <AlbumDetailHeader
-      name={currentGroup.name} homeTitle={albumHomeTitle}
+      sidebarToggle={sidebarToggle} name={currentGroup.name} homeTitle={albumHomeTitle}
       discarded={status === 'discarded'} activeLabel={space === 'work' ? t('相簿', 'Album') : t('收藏', 'Collection')}
       canImport={!busy && !importDisabled} canPlay={!!photos.length && !busy} canSort={!!photos.length}
       selection={photos.length ? { allSelected, disabled: busy || importDisabled, run: toggleAllSelection } : undefined}
@@ -608,13 +653,13 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
       onLayout={changeLayout} thumbnailSize={layout === 'grid' ? { value: gridThumbnailSize, onChange: changeGridThumbnailSize, disabled: busy } : undefined} onMenuOpenChange={setAlbumToolsOpen}
       onBeforeMenuOpen={settleAlbumSlide}
       onFocusWall={() => wallRef.current?.focusViewportPhoto(photoCursor.current?.id) ?? false}
-    /> : space !== 'search' ? <WorkspaceHeader title={albumHomeTitle} count={albumIndex?.albums.length || !hasPendingAlbum ? t(`${albumIndex?.albums.length ?? 0} 本相簿`, albumCount(albumIndex?.albums.length ?? 0)) : undefined}>
+    /> : space !== 'search' ? <WorkspaceHeader title={<><span className="album-home-heading">{sidebarToggle}<span>{directory.title}</span></span>{directory.path.length > 1 && <span className="album-directory-breadcrumb">{directory.path.slice(0, -1).join(' / ')}</span>}</>} count={orderedAlbums.length || !hasPendingAlbum ? t(`${orderedAlbums.length} 本相簿`, albumCount(orderedAlbums.length)) : undefined}>
       <div className="album-home-actions">
         <button type="button" className="icon-button" aria-label={t('欣赏全部', 'Play All')} title={t('欣赏全部', 'Play All')} disabled={busy || importDisabled || !orderedAlbums.some((album) => album.photos.length)} onClick={playAllAlbums}><Play size={17} aria-hidden="true" /></button>
         {space === 'work' && <button ref={mapEntry} type="button" className="icon-button" aria-label={t('地图', 'Map')} title={t('地图', 'Map')} onClick={openWorksMap}><MapIcon size={17} aria-hidden="true" /></button>}
-        <AlbumSortButton label={t('相簿排序', 'Sort Albums')} labels={albumSortLabels} value={albumSort} title={albumSortOpen ? '' : undefined} disabled={!orderedAlbums.length} onChange={changeAlbumSort} onBeforeOpen={settleAlbumSlide} onOpenChange={setAlbumSortOpen} />
+        <AlbumSortButton label={t('相簿排序', 'Sort Albums')} labels={albumSortLabels} value={albumSort} title={albumSortOpen ? '' : undefined} disabled={!orderedAlbums.length || directory.filter === 'recent'} onChange={changeAlbumSort} onBeforeOpen={settleAlbumSlide} onOpenChange={setAlbumSortOpen} />
       </div>
-      <button type="button" className="button album-home-create" disabled={busy} onClick={() => setGroupForm('new')}><FolderPlus size={15} />{t('新建相簿', 'New Album')}</button>
+      <button type="button" className="button album-home-create" disabled={busy} onClick={() => openNewAlbum()}><FolderPlus size={15} />{t('新建相簿', 'New Album')}</button>
     </WorkspaceHeader> : previewCount === undefined && <div className="search-group-heading">
       <h2>{t('照片', 'Photos')} <span className="photo-count">{photos.length}</span></h2>
       <div className="workspace-tools">
@@ -626,12 +671,14 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
         {layout === 'grid' && <ThumbnailSizeSlider value={gridThumbnailSize} onChange={changeGridThumbnailSize} disabled={busy} />}
       </div>
     </div>}
-    {albumHome ? (orderedAlbums.length || hasPendingAlbum)
-      ? <AlbumOverview albums={orderedAlbums} busy={busy || importDisabled} jobs={workDirectory?.jobs} retrying={workDirectory?.retrying} onRetry={workDirectory?.retryJob} onMenu={showAlbumMenu} onOpen={openAlbum} />
-      : <EmptyState title={t('还没有相簿', 'No albums yet')} action={<>
-        <button type="button" className="button" onClick={() => setGroupForm('new')}><FolderPlus size={15} />{t('新建相簿', 'New Album')}</button>
+    {albumHome ? (orderedAlbums.length || (hasPendingAlbum && directory.filter === 'all'))
+      ? <AlbumOverview albums={orderedAlbums} busy={busy || importDisabled} jobs={directory.filter === 'all' ? workDirectory?.jobs : undefined} retrying={workDirectory?.retrying} onRetry={workDirectory?.retryJob} onMenu={showAlbumMenu} onOpen={(id) => currentAlbumSelection.length ? toggleAlbum(id) : openAlbum(id)}
+          selecting={currentAlbumSelection.length > 0} selectedIds={selectedAlbumIds} onDragStart={(event, id) => beginAlbumDrag(event, selectedAlbumIds.has(id) ? currentAlbumSelection : [id], library)} onDragEnd={endAlbumDrag} />
+      : <EmptyState title={directory.filter === 'all' ? t('还没有相簿', 'No albums yet') : t('这里还没有相簿', 'No albums here')} action={<>
+        <button type="button" className="button" onClick={() => openNewAlbum()}><FolderPlus size={15} />{t('新建相簿', 'New Album')}</button>
         {workDirectory?.state?.status === 'unbound' && onOpenWorkDirectorySettings && <button type="button" className="text-button work-directory-settings-link" onClick={onOpenWorkDirectorySettings}>{t('在设置中绑定作品目录', 'Link a Work Folder in Settings')}</button>}
       </>} /> : !photos.length && status === 'discarded' ? <EmptyState title={t('没有已废弃的照片', 'No rejected photos')} description={t('从当前相簿废弃的照片会保留在这里。', 'Photos moved to this album’s rejects appear here.')} /> : !photos.length && currentGroup ? <EmptyState title={t('相簿为空', 'This album is empty')} description={discardedCount ? t('可在“已废弃”中恢复照片。', 'Restore photos from the Rejects view.') : undefined} action={importButton} /> : canvas()}
+    {albumHome && currentAlbumSelection.length > 0 && <div className="selection-bar album-selection-bar" role="region" aria-label={t('已选相簿操作', 'Selected Album Actions')}><span>{t(`已选 ${currentAlbumSelection.length} 本`, `${currentAlbumSelection.length} selected`)}</span><button type="button" className="text-button" disabled={busy || importDisabled} onClick={() => directory.openMoveAlbums(currentAlbumSelection)}><FolderPlus size={15} />{t('移动到目录…', 'Move to Folder…')}</button><button type="button" className="icon-button" aria-label={t('取消选择', 'Clear Selection')} onClick={() => setSelectedAlbums([])}><X size={15} /></button></div>}
     <SelectionBar count={albumHome ? 0 : currentSelection.length} busy={busy || importDisabled} onClear={clearSelectionFromBar} onBook={() => setAddingToBook(selectedInPhotoOrder())} onMore={(at, trigger) => showPhotoMenu(null, at, trigger)} onCollage={currentGroup && space !== 'search' && currentSelection.length >= 2 ? () => openCollage(selectedInPhotoOrder()) : undefined} onSocial={currentGroup && space !== 'search' ? () => openSocial(selectedInPhotoOrder()) : undefined} />
     {preview && <PhotoReview photos={photos} initialPhotoId={preview.id} entrySource={preview.entrySource} fullscreen={preview.directFullscreen ? 'direct' : 'available'} context={space === 'search' ? t('搜索结果', 'Search Results') : currentGroup?.name || albumHomeTitle} busy={busy || importDisabled} onClose={closePreview} onRelink={onRelink} onPhotoMenu={showPhotoMenu} returnLabel={singleAlbum ? t('返回相簿', 'Back to Album') : undefined} />}
     {currentGroup && coverTarget && coverPhoto && <AlbumCoverDialog photo={coverPhoto} albumName={currentGroup.name} photoCount={currentAlbum?.photos.length ?? 0} initialCover={coverTarget.initialCover} busy={busy || importDisabled}
@@ -655,7 +702,7 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     {groupForm && <GroupForm group={groupForm === 'new' ? undefined : groupForm}
       defaultCapacity={groupForm === 'new' && library === 'collection' ? 50 : undefined}
       counts={groupForm === 'new' ? undefined : groupCounts(groupForm.id)} busy={busy} onClose={() => setGroupForm(null)} onSave={async (values) => {
-      if (groupForm === 'new') { const next = await run(() => api.createGroup({ library, ...values })); const created = next.groups.find((group) => group.library === library && !group.boundFolder && !snapshot.groups.some((old) => old.id === group.id)); onSnapshot(next); if (created) openAlbum(created.id); }
+      if (groupForm === 'new') { const next = await run(() => api.createGroup({ library, ...values, folderId: newAlbumFolderId })); const created = next.groups.find((group) => group.library === library && !group.boundFolder && !snapshot.groups.some((old) => old.id === group.id)); onSnapshot(next); if (created) openAlbum(created.id); }
       else await saveAlbumInfo(groupForm, values);
       setGroupForm(null);
     }} />}
@@ -667,10 +714,12 @@ export function LibraryWorkspace({ space, snapshot, onSnapshot, onWorksMapRegion
     }} />}
     {comparing && <Modal title={t('并排比较', 'Side-by-Side Comparison')} wide onClose={() => setComparing(null)}><div className="comparison-grid">{comparing.map((id) => snapshot.photos.find((photo) => photo.id === id)).filter((photo): photo is Photo => !!photo).map((photo) => <article key={photo.id}><PhotoImage photo={photo} original onRelink={onRelink} /><p>{photo.title || photo.originalName}</p><button type="button" className="button" onClick={() => setDetailId(photo.id)}>{t('详情', 'Details')}</button></article>)}</div></Modal>}
     {deleteConfirm && <Modal title={t('删除相簿', 'Delete Album')} onClose={() => setDeleteConfirm(null)}><p className="replacement-copy">{t(`删除“${deleteConfirm.name}”？仅在此相簿使用的照片将从搜索和图库选片中移除，照片文件会保留。`,
-      `Delete “${deleteConfirm.name}”? Photos used only in this album will be removed from search and the photo picker. Photo files will be kept.`)}{deleteConfirm.boundFolder && t('源文件夹将停止同步。', ' The source folder will stop syncing.')}</p><div className="form-actions"><button className="button" type="button" onClick={() => setDeleteConfirm(null)}>{t('取消', 'Cancel')}</button><button className="button button-primary" type="button" disabled={busy || syncingAlbums.has(deleteConfirm.id)} onClick={() => void run(() => api.deleteGroup(deleteConfirm.id)).then((next) => { onSnapshot(next); setDeleteConfirm(null); setGroupForm(null); openAlbum(null); onFeedback(t('已删除相簿', 'Album deleted')); }).catch(() => {})}>{t('删除相簿', 'Delete Album')}</button></div></Modal>}
+      `Delete “${deleteConfirm.name}”? Photos used only in this album will be removed from search and the photo picker. Photo files will be kept.`)}{deleteConfirm.boundFolder && t('源文件夹将停止同步。', ' The source folder will stop syncing.')}</p><div className="form-actions"><button className="button" type="button" onClick={() => setDeleteConfirm(null)}>{t('取消', 'Cancel')}</button><button className="button button-primary" type="button" disabled={busy || syncingAlbums.has(deleteConfirm.id)} onClick={() => void run(() => api.deleteGroup(deleteConfirm.id)).then((next) => { onSnapshot(next); setDeleteConfirm(null); setGroupForm(null); if (deleteConfirm.id === groupId) openAlbum(null); onFeedback(t('已删除相簿', 'Album deleted')); }).catch(() => {})}>{t('删除相簿', 'Delete Album')}</button></div></Modal>}
     {addingToBook && <AddPhotosToBook snapshot={snapshot} onSnapshot={onSnapshot} onBusyChange={setBookBusy} photos={snapshot.photos} selectedIds={addingToBook} onClose={() => setAddingToBook(null)} onComplete={() => { setSelected((ids) => ids.filter((id) => !addingToBook.includes(id))); setAddingToBook(null); searchResults?.onBooksChange(); onFeedback(t('已加入画册', 'Added to photo book')); }} />}
     </>}
-  </section>;
+  </section>
+  {space !== 'search' && directory.dialogs}
+  </div>;
 }
 
 function errorMessage(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }

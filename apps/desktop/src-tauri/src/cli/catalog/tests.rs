@@ -23,6 +23,7 @@ fn search_and_patch_respect_active_members_and_editable_metadata() {
         let album = create_album(
             conn,
             GroupInput {
+                folder_id: None,
                 library: "collection".into(),
                 name: "棚拍".into(),
                 description: String::new(),
@@ -160,6 +161,7 @@ fn lowering_capacity_requires_explicit_active_members_and_is_atomic() {
         let album = create_album(
             conn,
             GroupInput {
+                folder_id: None,
                 library: "collection".into(),
                 name: "棚拍".into(),
                 description: String::new(),

@@ -5,6 +5,7 @@
     "windows": [
       {
         "title": "Foliune",
+        "dragDropEnabled": false,
         "theme": "Dark",
         "transparent": true,
         "backgroundColor": "#00000000",

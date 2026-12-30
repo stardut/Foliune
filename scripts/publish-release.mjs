@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, openSync, closeSync } from 'node:fs';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { completeAsset, releaseVersion } from './prepare-release.mjs';
+import { installationNotes, parseReleaseNotes } from './release-notes.mjs';
 import { updaterArchive, updaterSignature, verifyUpdaterFiles } from './updater-release.mjs';
 
 const updaterAssets = [updaterArchive, updaterSignature];
-const releaseNotes = '## 安装\n\n下载下方 DMG，打开后将 Foliune 拖入 Applications。\n\n此安装包仅面向 Apple Silicon，采用 ad-hoc 签名，未经 Apple Developer ID 签名或公证；macOS 可能阻止首次打开。最低系统要求沿用应用配置，实际兼容系统仍需实机验证。';
 
 function assetNamed(release, name) {
   return release.assets.find((asset) => asset.name === name);
@@ -93,7 +93,7 @@ function gh(args, options = {}) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...options });
 }
 
-function githubReleaseClient(repository) {
+function githubReleaseClient(repository, body) {
   const base = `repos/${repository}/releases`;
   const get = (id) => JSON.parse(gh(['api', `${base}/${id}`]));
   return {
@@ -103,7 +103,7 @@ function githubReleaseClient(repository) {
     },
     create(tag) {
       gh(['release', 'create', tag, '--repo', repository, '--draft', '--verify-tag',
-        '--title', `Foliune ${tag}`, '--notes', releaseNotes, '--generate-notes']);
+        '--title', `Foliune ${tag}`, '--notes', body ?? installationNotes]);
       return this.find(tag);
     },
     get,
@@ -127,22 +127,30 @@ function githubReleaseClient(repository) {
       }
     },
     publish(id, { makeLatest }) {
-      return JSON.parse(gh(['api', '--method', 'PATCH', `${base}/${id}`, '-F', 'draft=false', '-f', `make_latest=${makeLatest}`]));
+      return JSON.parse(gh(['api', '--method', 'PATCH', `${base}/${id}`, '-F', 'draft=false', '-f', `make_latest=${makeLatest}`,
+        ...(body === undefined ? [] : ['-f', `body=${body}`])]));
     },
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { GITHUB_REPOSITORY, TAG_NAME, UPDATER_ENABLED, TAURI_UPDATER_PUBLIC_KEY } = process.env;
+  const { GITHUB_REPOSITORY, TAG_NAME, UPDATER_ENABLED, RELEASE_NOTES_ENABLED, TAURI_UPDATER_PUBLIC_KEY } = process.env;
   const [staged] = process.argv.slice(2);
   if (!staged || !GITHUB_REPOSITORY) throw new Error('Expected a staged artifact directory and GITHUB_REPOSITORY.');
   if (UPDATER_ENABLED !== 'true' && UPDATER_ENABLED !== 'false') throw new Error('UPDATER_ENABLED must describe the tagged build.');
+  if (RELEASE_NOTES_ENABLED !== 'true' && RELEASE_NOTES_ENABLED !== 'false') throw new Error('RELEASE_NOTES_ENABLED must describe the tagged source.');
+  let body;
+  if (RELEASE_NOTES_ENABLED === 'true') {
+    const markdown = await readFile(resolve(staged, 'release-notes.md'), 'utf8');
+    parseReleaseNotes(markdown);
+    body = `${markdown.trimEnd()}\n\n${installationNotes}`;
+  }
   await publishRelease({
     tag: TAG_NAME,
     updater: UPDATER_ENABLED === 'true',
     staged,
     publicKey: TAURI_UPDATER_PUBLIC_KEY,
-    github: githubReleaseClient(GITHUB_REPOSITORY),
+    github: githubReleaseClient(GITHUB_REPOSITORY, body),
   });
   console.log(`Verified public GitHub Release ${TAG_NAME}.`);
 }
